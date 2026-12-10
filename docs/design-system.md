@@ -600,12 +600,3 @@ fun StatureTheme(content: @Composable () -> Unit) {
 | Tanpa data anak di notifikasi/ilustrasi | DAT-R5, NFR-SEC-03 |
 
 ---
-
-## 14. Hal Terbuka yang Perlu Kamu Putuskan
-
-1. **Tab bottom navigation.** Saya usulkan 4 tab (Beranda, Anak, Riwayat, Akun). Sesuaikan dengan Figma jika sudah berbeda.
-2. **Usia terisi otomatis dari tanggal lahir?** Dokumen menyatakan `age_months` tidak dihitung ulang dan menjadi nilai yang dimasukkan Nakes. Jadi saya hanya mendefinisikan stepper; prefill saran dari tanggal lahir belum ditetapkan.
-3. **Peringatan tinggi di luar 40–128 cm.** Ini usulan saya berdasarkan rentang data pelatihan (Tabel 5.2), bukan persyaratan di PRD. Kalau dipakai, tambahkan ke persyaratan atau uji skenarionya.
-4. **Label "Sangat pendek / Pendek".** Dipakai di UI agar sesuai istilah baku Indonesia, sementara skripsi memakai istilah *severely stunted* dan *stunted*. Pastikan penjelasan padanan istilah ada di Bab 5 atau 6.
-5. **Warna dasar vs strong.** Varian *strong* dan *on-container* adalah tambahan saya agar lulus kontras. Jika kamu ingin tetap persis memakai hex awal untuk teks/tombol, kontras tombol berlabel putih akan di bawah 4.5:1 untuk Success, Error, dan Info.
-6. **Verifikasi kontras final.** Angka di 2.5 adalah hitungan manual. Cek ulang dengan Android Studio Accessibility Scanner atau tool kontras sebelum dipakai sebagai bukti di skripsi.

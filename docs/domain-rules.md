@@ -20,7 +20,6 @@ Tanda: **[Usulan]** = belum ada di rancangan/backend, perlu disetujui. **[Terbuk
 - Masa tenggang dihitung sejak `expires_at`, bukan sejak login atau sejak perangkat offline.
 - Data lokal tidak dihapus saat sesi berakhir.
 - Setelah masa tenggang habis, riwayat tetap bisa dilihat; hanya input dan skrining yang diblokir.
-- **[Terbuka]** Perilaku logout dan pergantian akun pada satu perangkat (nasib data yang belum tersinkron).
 
 ## 2. Profil Anak
 
@@ -73,15 +72,14 @@ Tanda: **[Usulan]** = belum ada di rancangan/backend, perlu disetujui. **[Terbuk
 - Sinkronisasi manual atas data yang gagal karena retry habis: reset `sync_attempt_count`.
 - Profil `FAILED` karena ditolak: perbaiki lewat edit → `PENDING`. Skrining yang ditolak permanen tidak bisa diperbaiki.
 - Profil `SYNCED` atau `SYNCING` yang diedit kembali menjadi `PENDING`.
-- **[Usulan]** Saat aplikasi atau worker mulai, data yang tertinggal di `SYNCING` dikembalikan ke `PENDING`.
-- **[Usulan]** `401` dan `403` tidak menambah `sync_attempt_count`; data kembali `PENDING`.
+- Saat aplikasi atau worker mulai, data yang tertinggal di `SYNCING` dikembalikan ke `PENDING`.
+- `401` dan `403` tidak menambah `sync_attempt_count`; data kembali `PENDING`.
 
 ## 7. Pengiriman (Push)
 
 - Maks 50 profil dan 100 skrining per permintaan; sisanya batch berikutnya.
 - Cocokkan `change_id` respons dengan `pending_change_id` **sebelum** memproses status. Berbeda = abaikan seluruh respons profil itu.
 - Cocok dan sukses: `SYNCED`, kosongkan `pending_change_id`. Cocok dan gagal: `FAILED`, `pending_change_id` dipertahankan.
-- **[Usulan]** Skrining dikirim hanya jika profilnya sudah pernah diterima server (`synced_at` tidak null) atau profil itu ada di batch yang sama. Ini mencegah penolakan `CHILD_NOT_FOUND` yang permanen.
 - Skrining yang dibuat sebelum profil dinonaktifkan tetap dikirim. Server menolaknya (`CHILD_INACTIVE`) → `FAILED`, data tetap di perangkat.
 - Jangan memanggil jaringan di dalam transaksi Room.
 

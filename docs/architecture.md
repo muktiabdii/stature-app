@@ -13,17 +13,17 @@ Sumber: Bab 5.1.2. Aturan perilaku: `domain-rules.md`; skema: `data-model.md`; e
 |---|---|
 | UI | Kotlin, Jetpack Compose, Material 3 |
 | State | ViewModel, Coroutines, StateFlow |
-| Navigasi | Navigation Compose **[Usulan]** |
+| Navigasi | Navigation Compose |
 | DI | Hilt (KSP) |
 | Database | Room |
-| Jaringan | Retrofit, OkHttp, kotlinx.serialization **[Usulan]** |
+| Jaringan | Retrofit, OkHttp, kotlinx.serialization |
 | Latar belakang | WorkManager |
 | Lokasi | Fused Location Provider |
 | Inferensi | ONNX Runtime Android |
-| Sesi | DataStore, token dienkripsi dengan Android Keystore **[Usulan]** |
-| Test | JUnit, MockK, Turbine, Compose UI Test **[Usulan]** |
+| Sesi | DataStore, token dienkripsi dengan Android Keystore |
+| Test | JUnit, MockK, Turbine, Compose UI Test |
 
-Versi dikelola di `gradle/libs.versions.toml`. **[Terbuka]** `minSdk`.
+Versi dikelola di `gradle/libs.versions.toml`. `minSdk`.
 
 ## Struktur Package
 ```
@@ -88,7 +88,7 @@ stature/
 - `SyncWorker` (`@HiltWorker`) hanya memanggil `SyncManager`.
 - Unique work agar tidak ada dua sinkronisasi bersamaan, termasuk antara otomatis dan manual.
 - Syarat: ada jaringan. Pemicu: data baru atau diubah, aplikasi dibuka, tombol manual.
-- Urutan: reset `SYNCING` tertinggal **[Usulan]** → push per batch → perbarui status → pull → terapkan data tertunda → simpan cursor.
+- Urutan: reset `SYNCING` tertinggal → push per batch → perbarui status → pull → terapkan data tertunda → simpan cursor.
 - Retry dihitung per data lewat `sync_attempt_count` (maks 5), dengan backoff eksponensial WorkManager. Jangan hanya mengandalkan `runAttemptCount`.
 
 ## Pengujian

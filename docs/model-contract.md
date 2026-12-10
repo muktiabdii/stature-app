@@ -7,7 +7,7 @@ Sumber: Bab 5.2. Jangan mengubah urutan fitur, encoding, atau tipe tanpa melatih
 |---|---|
 | Nama | `xgboost_stunting.onnx` |
 | Ukuran | 2.651.864 byte |
-| Lokasi | `app/src/main/assets/` **[Usulan]** |
+| Lokasi | `app/src/main/assets/` |
 | Runtime | `com.microsoft.onnxruntime:onnxruntime-android:1.31.0` |
 | IR version | 8 |
 | Node | `TreeEnsembleClassifier` (`ai.onnx.ml`) |
@@ -39,9 +39,9 @@ Tanpa normalisasi atau scaling.
 Pakai `label` sebagai hasil. `probabilities` tidak disimpan, tidak dikirim, tidak ditampilkan.
 
 ## Aturan Implementasi
-- Inferensi di luar main thread. **[Usulan]**
-- Satu `OrtSession` dipakai ulang; tensor dan hasil ditutup setelah dipakai. **[Usulan]**
-- Gunakan pemetaan eksplisit, jangan `enum.ordinal`. **[Usulan]**
+- Inferensi di luar main thread.
+- Satu `OrtSession` dipakai ulang; tensor dan hasil ditutup setelah dipakai. 
+- Gunakan pemetaan eksplisit, jangan `enum.ordinal`. 
 - Input di luar rentang ditolak sebelum inferensi.
 - Label di luar 0–3 atau error runtime = gagal; tidak ada hasil bawaan.
 

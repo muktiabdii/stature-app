@@ -7,7 +7,7 @@ Sumber: Bab 5.3.1. Aturan perilaku: `docs/domain-rules.md`. Payload: `docs/api-c
 - UUID, waktu (ISO 8601 UTC), tanggal (`YYYY-MM-DD`), dan enum disimpan sebagai `TEXT`.
 - Semua foreign key `ON DELETE RESTRICT`; penegakan FK aktif.
 - Tidak ada hapus fisik profil atau skrining.
-- Jangan memakai migrasi destruktif; data yang belum tersinkron bisa hilang. **[Usulan]**
+- Jangan memakai migrasi destruktif; data yang belum tersinkron bisa hilang.
 
 ## Enum
 | Nama | Nilai |
@@ -82,7 +82,7 @@ Indeks: `parent_code`, `region_level`. Tanpa geometri. Simpan induk lebih dulu.
 | work_region_code | TEXT | NOT NULL, FK |
 | last_login_at | TEXT | NULL |
 
-Token dan `expires_at` tidak disimpan di tabel ini; pakai penyimpanan aman. **[Usulan]**
+Token dan `expires_at` tidak disimpan di tabel ini; pakai penyimpanan aman.
 
 ## sync_state
 | Kolom | Tipe | Constraint |
@@ -112,9 +112,9 @@ Berlaku untuk `children` dan `screenings`. Simpan kode, bukan pesan: `error_code
 ## Celah yang Harus Diputuskan Sebelum Implementasi
 Respons pull hanya berisi `child_id, name, date_of_birth, gender, address, record_status, updated_at`, sedangkan `children` mewajibkan kolom lain.
 
-1. `assigned_region_code`: **[Usulan]** isi dari `local_user.work_region_code`.
-2. `created_by_user_id`: tidak bisa diketahui. **[Usulan]** jadikan NULL, atau backend menambahkannya di respons pull.
-3. `created_at`: **[Usulan]** isi dengan `updated_at` dari server saat pertama diterima.
+1. `assigned_region_code`: isi dari `local_user.work_region_code`.
+2. `created_by_user_id`: tidak bisa diketahui. jadikan NULL, atau backend menambahkannya di respons pull.
+3. `created_at`: isi dengan `updated_at` dari server saat pertama diterima.
 
 Kolom sinkron untuk profil hasil pull: `SYNCED`, `synced_at` = waktu diterima, `pending_change_id` = NULL.
 `synced_at` harus terisi karena menjadi syarat pengiriman skrining.

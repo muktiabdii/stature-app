@@ -55,8 +55,8 @@ Error tingkat permintaan:
 }
 ```
 
-- Akun `ADMIN` (`work_region_code = null`) tidak boleh masuk ke aplikasi. **[Usulan]**
-- **[Terbuka]** Masa berlaku token dan ada tidaknya refresh token.
+- Akun `ADMIN` (`work_region_code = null`) tidak boleh masuk ke aplikasi.
+- Masa berlaku token dan ada refresh token.
 
 ## POST `/sync/push`
 
@@ -137,8 +137,8 @@ Maks 50 profil, 100 skrining. Server memproses profil dulu, tiap entitas indepen
 | `SERVER_ERROR` | `REJECTED` |
 | `QUEUE_ENQUEUE_FAILED` | `ACCEPTED` (tetap `SYNCED`) |
 
-- **[Terbuka]** `SERVER_ERROR` bersifat sementara tetapi berstatus `REJECTED`. Usulan: aplikasi memperlakukannya sebagai gagal sementara dan me-retry.
-- **[Terbuka]** Kontrak backend menyebut `VALIDATION_FAILED` di satu tempat dan `VALIDATION_ERROR` di tabel. Cek kode backend.
+- `SERVER_ERROR` bersifat sementara tetapi berstatus `REJECTED`. Aplikasi memperlakukannya sebagai gagal sementara dan me-retry.
+-  Kontrak backend menyebut `VALIDATION_FAILED` di satu tempat dan `VALIDATION_ERROR` di tabel. Cek kode backend.
 
 ## GET `/sync/pull?cursor={cursor}`
 
@@ -183,7 +183,6 @@ Dipanggil saat login pertama dan saat memeriksa pembaruan.
 
 - Berisi wilayah kerja Nakes dan wilayah induknya, tanpa geometri.
 - `regions: null` = versi sudah terbaru; jangan hapus data lokal.
-- **[Terbuka]** Format `region_code`: contoh backend memakai `3573010001` dan juga `35.07.13.2001`. Perlakukan sebagai string apa adanya.
 
 ## Urutan Sinkronisasi
 
