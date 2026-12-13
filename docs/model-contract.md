@@ -8,7 +8,7 @@ Sumber: Bab 5.2. Jangan mengubah urutan fitur, encoding, atau tipe tanpa melatih
 | Nama | `xgboost_stunting.onnx` |
 | Ukuran | 2.651.864 byte |
 | Lokasi | `app/src/main/assets/` |
-| Runtime | `com.microsoft.onnxruntime:onnxruntime-android:1.31.0` |
+| Runtime | `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` |
 | IR version | 8 |
 | Node | `TreeEnsembleClassifier` (`ai.onnx.ml`) |
 
