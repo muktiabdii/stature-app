@@ -1,57 +1,63 @@
 package com.stature.app.core.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
-)
+// ── Color scheme (§12.2 design-system.md) ────────────────────────────────────
+// Dynamic Color dinonaktifkan — warna Stature harus konsisten di semua perangkat.
+// Dark mode belum ditentukan dalam dokumentasi; tidak diimplementasikan.
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+private val StatureLightColors = lightColorScheme(
+    primary = DeepTeal,
     onPrimary = Color.White,
+    primaryContainer = SoftMint,
+    onPrimaryContainer = DeepTeal,
+
+    secondary = TealGreen,
     onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    secondaryContainer = Color(0xFFCBE5E1),
+    onSecondaryContainer = DeepTeal,
+
+    // Accent (Warm Orange) dipetakan ke tertiary Material 3.
+    // onTertiary adalah Charcoal, bukan putih — kontras putih di atas orange gagal (§2.5).
+    tertiary = WarmOrange,
+    onTertiary = Charcoal,
+    tertiaryContainer = Color(0xFFFCE6CD),
+    onTertiaryContainer = Color(0xFF5A3410),
+
+    background = OffWhite,
+    onBackground = Charcoal,
+
+    surface = SurfaceWhite,
+    onSurface = Charcoal,
+    surfaceVariant = SoftMint,
+    onSurfaceVariant = TextSecondary,
+
+    outline = OutlineColor,
+    outlineVariant = DividerColor,
+
+    // Error menggunakan Strong agar teks putih lulus kontras (§2.5).
+    error = ErrorStrong,
+    onError = Color.White,
+    errorContainer = ErrorContainer,
+    onErrorContainer = OnErrorContainer,
+
+    scrim = Charcoal,
 )
+
+// ── StatureTheme ──────────────────────────────────────────────────────────────
 
 @Composable
-fun StatureTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+fun StatureTheme(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalStatusColors provides defaultStatusColors) {
+        MaterialTheme(
+            colorScheme = StatureLightColors,
+            typography = StatureTypography,
+            shapes = StatureShapes,
+            content = content,
+        )
     }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
 }
