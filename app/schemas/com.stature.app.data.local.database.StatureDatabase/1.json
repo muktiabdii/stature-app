@@ -1,0 +1,544 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "397e73c74373a8e58ea790485cf8d2c5",
+    "entities": [
+      {
+        "tableName": "administrative_regions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`region_code` TEXT NOT NULL, `region_name` TEXT NOT NULL, `region_level` TEXT NOT NULL, `parent_code` TEXT, PRIMARY KEY(`region_code`), FOREIGN KEY(`parent_code`) REFERENCES `administrative_regions`(`region_code`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "regionCode",
+            "columnName": "region_code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "regionName",
+            "columnName": "region_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "regionLevel",
+            "columnName": "region_level",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parentCode",
+            "columnName": "parent_code",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "region_code"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_administrative_regions_parent_code",
+            "unique": false,
+            "columnNames": [
+              "parent_code"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_administrative_regions_parent_code` ON `${TABLE_NAME}` (`parent_code`)"
+          },
+          {
+            "name": "index_administrative_regions_region_level",
+            "unique": false,
+            "columnNames": [
+              "region_level"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_administrative_regions_region_level` ON `${TABLE_NAME}` (`region_level`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "administrative_regions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "parent_code"
+            ],
+            "referencedColumns": [
+              "region_code"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "local_user",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`user_id` TEXT NOT NULL, `work_region_code` TEXT NOT NULL, `last_login_at` TEXT, PRIMARY KEY(`user_id`), FOREIGN KEY(`work_region_code`) REFERENCES `administrative_regions`(`region_code`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "userId",
+            "columnName": "user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "workRegionCode",
+            "columnName": "work_region_code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastLoginAt",
+            "columnName": "last_login_at",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "user_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_local_user_work_region_code",
+            "unique": false,
+            "columnNames": [
+              "work_region_code"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_local_user_work_region_code` ON `${TABLE_NAME}` (`work_region_code`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "administrative_regions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "work_region_code"
+            ],
+            "referencedColumns": [
+              "region_code"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "children",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`child_id` TEXT NOT NULL, `name` TEXT NOT NULL, `date_of_birth` TEXT NOT NULL, `gender` TEXT NOT NULL, `address` TEXT NOT NULL, `assigned_region_code` TEXT NOT NULL, `record_status` TEXT NOT NULL, `created_by_user_id` TEXT, `updated_by_user_id` TEXT, `created_at` TEXT NOT NULL, `updated_at` TEXT NOT NULL, `sync_status` TEXT NOT NULL, `sync_attempt_count` INTEGER NOT NULL DEFAULT 0, `last_sync_error` TEXT, `synced_at` TEXT, `pending_change_id` TEXT, PRIMARY KEY(`child_id`), FOREIGN KEY(`assigned_region_code`) REFERENCES `administrative_regions`(`region_code`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "childId",
+            "columnName": "child_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateOfBirth",
+            "columnName": "date_of_birth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gender",
+            "columnName": "gender",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assignedRegionCode",
+            "columnName": "assigned_region_code",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordStatus",
+            "columnName": "record_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdByUserId",
+            "columnName": "created_by_user_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "updatedByUserId",
+            "columnName": "updated_by_user_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncStatus",
+            "columnName": "sync_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncAttemptCount",
+            "columnName": "sync_attempt_count",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "lastSyncError",
+            "columnName": "last_sync_error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "syncedAt",
+            "columnName": "synced_at",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pendingChangeId",
+            "columnName": "pending_change_id",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "child_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_children_sync_status",
+            "unique": false,
+            "columnNames": [
+              "sync_status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_children_sync_status` ON `${TABLE_NAME}` (`sync_status`)"
+          },
+          {
+            "name": "index_children_assigned_region_code",
+            "unique": false,
+            "columnNames": [
+              "assigned_region_code"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_children_assigned_region_code` ON `${TABLE_NAME}` (`assigned_region_code`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "administrative_regions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "assigned_region_code"
+            ],
+            "referencedColumns": [
+              "region_code"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "screenings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`screening_id` TEXT NOT NULL, `child_id` TEXT NOT NULL, `created_by_user_id` TEXT NOT NULL, `age_months` INTEGER NOT NULL, `gender` TEXT NOT NULL, `height_cm` REAL NOT NULL, `classification` TEXT NOT NULL, `screened_at` TEXT NOT NULL, `location_source` TEXT NOT NULL, `latitude` REAL, `longitude` REAL, `manual_region_code` TEXT, `created_at` TEXT NOT NULL, `sync_status` TEXT NOT NULL, `sync_attempt_count` INTEGER NOT NULL DEFAULT 0, `last_sync_error` TEXT, `synced_at` TEXT, PRIMARY KEY(`screening_id`), FOREIGN KEY(`child_id`) REFERENCES `children`(`child_id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`manual_region_code`) REFERENCES `administrative_regions`(`region_code`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "screeningId",
+            "columnName": "screening_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "childId",
+            "columnName": "child_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdByUserId",
+            "columnName": "created_by_user_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ageMonths",
+            "columnName": "age_months",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gender",
+            "columnName": "gender",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "heightCm",
+            "columnName": "height_cm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "classification",
+            "columnName": "classification",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "screenedAt",
+            "columnName": "screened_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "locationSource",
+            "columnName": "location_source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "latitude",
+            "columnName": "latitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "longitude",
+            "columnName": "longitude",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "manualRegionCode",
+            "columnName": "manual_region_code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncStatus",
+            "columnName": "sync_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "syncAttemptCount",
+            "columnName": "sync_attempt_count",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "lastSyncError",
+            "columnName": "last_sync_error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "syncedAt",
+            "columnName": "synced_at",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "screening_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_screenings_child_id",
+            "unique": false,
+            "columnNames": [
+              "child_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_screenings_child_id` ON `${TABLE_NAME}` (`child_id`)"
+          },
+          {
+            "name": "index_screenings_screened_at",
+            "unique": false,
+            "columnNames": [
+              "screened_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_screenings_screened_at` ON `${TABLE_NAME}` (`screened_at`)"
+          },
+          {
+            "name": "index_screenings_sync_status",
+            "unique": false,
+            "columnNames": [
+              "sync_status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_screenings_sync_status` ON `${TABLE_NAME}` (`sync_status`)"
+          },
+          {
+            "name": "index_screenings_manual_region_code",
+            "unique": false,
+            "columnNames": [
+              "manual_region_code"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_screenings_manual_region_code` ON `${TABLE_NAME}` (`manual_region_code`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "children",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "child_id"
+            ],
+            "referencedColumns": [
+              "child_id"
+            ]
+          },
+          {
+            "table": "administrative_regions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "manual_region_code"
+            ],
+            "referencedColumns": [
+              "region_code"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sync_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sync_key` TEXT NOT NULL, `pull_cursor` TEXT, `last_successful_sync_at` TEXT, PRIMARY KEY(`sync_key`))",
+        "fields": [
+          {
+            "fieldPath": "syncKey",
+            "columnName": "sync_key",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pullCursor",
+            "columnName": "pull_cursor",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastSuccessfulSyncAt",
+            "columnName": "last_successful_sync_at",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sync_key"
+          ]
+        }
+      },
+      {
+        "tableName": "pending_server_changes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`child_id` TEXT NOT NULL, `name` TEXT NOT NULL, `date_of_birth` TEXT NOT NULL, `gender` TEXT NOT NULL, `address` TEXT NOT NULL, `record_status` TEXT NOT NULL, `server_updated_at` TEXT NOT NULL, `received_at` TEXT NOT NULL, PRIMARY KEY(`child_id`), FOREIGN KEY(`child_id`) REFERENCES `children`(`child_id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "fields": [
+          {
+            "fieldPath": "childId",
+            "columnName": "child_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateOfBirth",
+            "columnName": "date_of_birth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "gender",
+            "columnName": "gender",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "address",
+            "columnName": "address",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordStatus",
+            "columnName": "record_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "serverUpdatedAt",
+            "columnName": "server_updated_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "receivedAt",
+            "columnName": "received_at",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "child_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "children",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "child_id"
+            ],
+            "referencedColumns": [
+              "child_id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '397e73c74373a8e58ea790485cf8d2c5')"
+    ]
+  }
+}
