@@ -396,8 +396,8 @@ Hindari: "Selamat!", tanda seru berlebihan, kata "bahaya/parah" pada hasil, dan 
 ### 12.1 `Color.kt`
 
 ```kotlin
-// presentation/theme/Color.kt
-package id.ac.ub.stature.presentation.theme
+// core/ui/theme/Color.kt
+package com.stature.app.core.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
@@ -490,7 +490,7 @@ val LocalStatusColors = staticCompositionLocalOf {
 ### 12.3 Pemetaan Hasil dan Status (satu sumber kebenaran)
 
 ```kotlin
-// presentation/component/StatusStyle.kt
+// core/ui/components/StatusStyle.kt
 // Classification dan SyncStatus diimpor dari domain/model; jangan dideklarasikan ulang di sini.
 // Ikon: vector drawable lokal (bagian 6), bukan material-icons.
 
@@ -569,15 +569,15 @@ val NumericInputStyle = TextStyle(
 
 ```kotlin
 @Composable
-fun StatureTheme(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalStatusColors provides LocalStatusColors.current) {
-        MaterialTheme(
-            colorScheme = StatureLightColors,
-            typography = StatureTypography,
-            shapes = StatureShapes,
-            content = content
-        )
-    }
+fun StatureTheme(
+  content: @Composable () -> Unit
+) {
+  MaterialTheme(
+    colorScheme = StatureLightColors,
+    typography = StatureTypography,
+    shapes = StatureShapes,
+    content = content
+  )
 }
 ```
 
