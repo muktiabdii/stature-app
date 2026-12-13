@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Stature</string>
+
+    <!-- Placeholder screen (sementara, akan dihapus setelah HomeScreen selesai) -->
+    <string name="placeholder_screen_subtitle">Skrining dini stunting untuk tenaga kesehatan</string>
+    <string name="placeholder_screen_note">Layar ini bersifat sementara</string>
 </resources>
