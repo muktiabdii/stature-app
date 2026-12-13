@@ -58,18 +58,32 @@ Perintah tambahan jika relevan:
 ./gradlew connectedDebugAndroidTest
 ```
 
-## Testing
+## Testing Policy
 
-Strategi testing menggunakan pendekatan minimal dan berbasis risiko.
+Gunakan pendekatan risk-based testing dengan prioritas pada efisiensi dan validasi fungsional.
 
-- Build dan lint merupakan validasi utama untuk setiap perubahan yang relevan.
-- Lakukan pengujian fungsional secara manual pada milestone atau alur fitur yang selesai.
-- Unit test tidak diwajibkan untuk setiap fungsi atau use case.
-- Tambahkan automated test apabila logika memiliki kompleksitas, risiko regresi, atau konsekuensi kesalahan yang cukup tinggi.
-- Prioritaskan pengujian pada alur kritis seperti skrining, penyimpanan lokal, inferensi ONNX, autentikasi, dan sinkronisasi.
-- Bug yang berisiko atau sulit direproduksi sebaiknya dilengkapi test reproduksi jika memungkinkan.
-- Jangan menghapus atau melemahkan test yang sudah ada hanya agar validasi berhasil.
-- Jangan membuat test berlebihan yang tidak memberikan nilai validasi berarti.
+### Wajib dilakukan oleh AI agent
+- Jalankan Gradle build setelah perubahan kode yang relevan.
+- Jalankan lint pada milestone atau ketika perubahan memengaruhi konfigurasi dan kualitas kode.
+- Periksa error kompilasi dan perbaiki sebelum melaporkan pekerjaan selesai.
+- Pertahankan seluruh automated test yang sudah ada.
+
+### Manual Testing
+- UI, visual behavior, navigation, dan interaksi pengguna diprioritaskan untuk manual testing melalui Android running device.
+- Berikan test case manual yang relevan ketika fitur siap diuji.
+- Jangan membuat automated UI test untuk setiap screen atau interaksi sederhana tanpa kebutuhan khusus.
+- Jangan meminta AI agent melakukan simulasi manual yang hanya dapat divalidasi secara akurat melalui perangkat fisik.
+
+### Automated Testing
+Buat automated test hanya ketika:
+- Ada kebutuhan verifikasi algoritma atau business logic yang kompleks.
+- Ada risiko regresi tinggi.
+- Diperlukan pengujian deterministik dan berulang.
+- Pengujian manual tidak cukup untuk membuktikan acceptance criteria.
+- Ada kebutuhan khusus dari penelitian.
+
+### Pelaporan
+Laporkan build, lint, dan automated test yang benar-benar dijalankan. Jangan mengklaim fitur sudah lolos functional testing sebelum diuji pada perangkat atau melalui pengujian yang sesuai.
 
 ## Jangan Dilakukan
 
