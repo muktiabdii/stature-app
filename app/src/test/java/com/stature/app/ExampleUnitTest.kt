@@ -1,4 +1,4 @@
-package com.example.stature
+package com.stature.app
 
 import org.junit.Test
 

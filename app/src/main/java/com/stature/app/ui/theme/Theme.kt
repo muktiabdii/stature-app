@@ -1,4 +1,4 @@
-package com.example.stature.ui.theme
+package com.stature.app.ui.theme
 
 import android.app.Activity
 import android.os.Build

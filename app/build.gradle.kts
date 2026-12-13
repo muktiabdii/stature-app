@@ -4,14 +4,14 @@ plugins {
 }
 
 android {
-    namespace = "com.example.stature"
+    namespace = "com.stature.app"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.stature"
-        minSdk = 24
+        applicationId = "com.stature.app"
+        minSdk = 26
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"

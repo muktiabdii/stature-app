@@ -1,4 +1,4 @@
-package com.example.stature.ui.theme
+package com.stature.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
