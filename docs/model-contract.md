@@ -46,7 +46,7 @@ Pakai `label` sebagai hasil. `probabilities` tidak disimpan, tidak dikirim, tida
 - Label di luar 0–3 atau error runtime = gagal; tidak ada hasil bawaan.
 
 ## Verifikasi
-- Uji instrumentasi membandingkan label Android dengan label XGBoost asli pada data uji yang sama (target: 100% sama), lewat jalur input aplikasi.
+- Uji instrumentasi membandingkan label Android dengan label XGBoost asli pada data uji yang sama, lewat jalur input aplikasi. Hasil dan metodologi lengkap: `docs/model-consistency-test.md`.
 - Ukur latensi dan memori; tanpa ambang numerik (NFR-PER-01, NFR-PER-02).
 - Vektor uji diambil dari hasil Python, jangan dikarang.
 
