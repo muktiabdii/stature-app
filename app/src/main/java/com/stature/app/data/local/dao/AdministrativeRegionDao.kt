@@ -1,9 +1,8 @@
 package com.stature.app.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.stature.app.data.local.entity.AdministrativeRegionEntity
 import com.stature.app.data.local.entity.RegionLevel
 import kotlinx.coroutines.flow.Flow
@@ -12,27 +11,35 @@ import kotlinx.coroutines.flow.Flow
  * DAO untuk tabel administrative_regions.
  *
  * Data wilayah bersifat read-heavy setelah inisialisasi awal.
- * Pembaruan dilakukan secara batch saat login pertama atau saat versi berubah,
- * sehingga insert menggunakan REPLACE untuk idempotency.
+ * Pembaruan dilakukan secara batch saat login pertama atau saat versi berubah.
  *
  * Self-referencing FK (parent_code → region_code) mengharuskan induk disisipkan
  * sebelum anak. Urutan insert diatur oleh caller (mis. RegionRepository).
+ *
+ * administrative_regions adalah tabel parent dari local_user, children, dan screenings
+ * (semua FK ON DELETE RESTRICT). Menggunakan @Upsert (UPDATE saat konflik PK) alih-alih
+ * @Insert(REPLACE) untuk mencegah SQLite menghapus lalu menyisipkan ulang baris yang
+ * ada — skenario DELETE+INSERT pada REPLACE akan memicu FK RESTRICT di tabel anak.
  */
 @Dao
 interface AdministrativeRegionDao {
 
     /**
-     * Sisipkan atau timpa satu wilayah.
-     * REPLACE digunakan agar operasi idempoten saat data wilayah diperbarui dari server.
+     * Sisipkan atau perbarui satu wilayah.
+     *
+     * @Upsert menyelesaikan konflik primary key melalui UPDATE, bukan DELETE + INSERT,
+     * sehingga aman terhadap FK RESTRICT yang dimiliki local_user, children, dan
+     * screenings yang mereferensikan tabel ini.
      */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(region: AdministrativeRegionEntity)
 
     /**
-     * Sisipkan atau timpa batch wilayah.
-     * Caller bertanggung jawab memastikan urutan insert: induk sebelum anak.
+     * Sisipkan atau perbarui batch wilayah.
+     * Caller bertanggung jawab memastikan urutan insert: induk sebelum anak,
+     * agar self-referencing FK tidak dilanggar saat baris baru pertama kali disisipkan.
      */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(regions: List<AdministrativeRegionEntity>)
 
     /** Ambil satu wilayah berdasarkan kode, atau null jika tidak ditemukan. */

@@ -4,8 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
-import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import com.stature.app.data.local.entity.ChildEntity
 import com.stature.app.data.local.entity.SyncStatus
 import kotlinx.coroutines.flow.Flow
@@ -34,11 +34,17 @@ interface ChildDao {
     suspend fun insert(child: ChildEntity)
 
     /**
-     * Sisipkan atau timpa profil — digunakan saat menerapkan data dari server (pull).
+     * Sisipkan atau perbarui profil — digunakan saat menerapkan data dari server (pull).
+     *
+     * Menggunakan @Upsert (Room 2.5+) yang menyelesaikan konflik primary key melalui
+     * UPDATE, bukan DELETE + INSERT. Ini mencegah ON DELETE RESTRICT pada tabel anak
+     * (screenings, pending_server_changes) terpicu secara tidak sengaja ketika baris
+     * yang sama sudah ada.
+     *
      * Caller wajib memastikan hanya profil dengan sync_status SYNCED yang dapat ditimpa
      * (docs/domain-rules.md §8).
      */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(child: ChildEntity)
 
     /** Perbarui seluruh baris profil. */

@@ -1,9 +1,8 @@
 package com.stature.app.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.stature.app.data.local.entity.PendingServerChangeEntity
 
 /**
@@ -20,10 +19,14 @@ import com.stature.app.data.local.entity.PendingServerChangeEntity
 interface PendingServerChangeDao {
 
     /**
-     * Simpan atau timpa perubahan server yang tertunda.
-     * REPLACE memastikan hanya versi terbaru yang tersimpan (satu baris per profil).
+     * Simpan atau perbarui perubahan server yang tertunda.
+     *
+     * pending_server_changes adalah leaf node — tidak ada tabel lain yang
+     * mereferensikannya sebagai parent — sehingga DELETE+INSERT dari REPLACE
+     * tidak menimbulkan risiko FK. @Upsert dipilih untuk konsistensi semantik
+     * dan memastikan hanya versi terbaru yang tersimpan (satu baris per profil).
      */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(change: PendingServerChangeEntity)
 
     /** Ambil perubahan server yang tertunda untuk satu profil, atau null jika tidak ada. */

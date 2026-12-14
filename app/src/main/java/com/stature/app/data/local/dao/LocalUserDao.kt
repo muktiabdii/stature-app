@@ -1,9 +1,8 @@
 package com.stature.app.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.stature.app.data.local.entity.LocalUserEntity
 
 /**
@@ -17,9 +16,13 @@ interface LocalUserDao {
 
     /**
      * Simpan atau perbarui data pengguna setelah login berhasil.
-     * REPLACE digunakan agar idempoten jika pengguna login ulang dengan akun yang sama.
+     *
+     * @Upsert digunakan untuk konsistensi semantik dengan DAO lain. local_user tidak
+     * memiliki tabel anak yang mereferensikannya (tidak ada FK ke local_user), sehingga
+     * risiko DELETE+INSERT dari REPLACE secara teknis tidak ada. @Upsert tetap dipilih
+     * karena lebih ekspresif dan seragam dengan pola DAO lainnya.
      */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(user: LocalUserEntity)
 
     /** Ambil data pengguna yang aktif, atau null jika belum pernah login. */

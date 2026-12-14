@@ -1,9 +1,8 @@
 package com.stature.app.data.local.dao
 
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import com.stature.app.data.local.entity.SyncStateEntity
 
 /**
@@ -21,10 +20,13 @@ import com.stature.app.data.local.entity.SyncStateEntity
 interface SyncStateDao {
 
     /**
-     * Sisipkan atau timpa state sinkronisasi.
-     * REPLACE digunakan agar idempoten saat cursor diperbarui setelah pull berhasil.
+     * Sisipkan atau perbarui state sinkronisasi.
+     *
+     * sync_state tidak memiliki tabel anak yang mereferensikannya, sehingga
+     * DELETE+INSERT dari REPLACE tidak menimbulkan risiko FK. @Upsert dipilih
+     * untuk konsistensi semantik dengan seluruh DAO lain di proyek ini.
      */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(syncState: SyncStateEntity)
 
     /** Ambil state sinkronisasi berdasarkan kunci, atau null jika belum ada. */
