@@ -51,6 +51,14 @@ interface AdministrativeRegionDao {
     suspend fun getByLevel(level: RegionLevel): List<AdministrativeRegionEntity>
 
     /**
+     * Observasi reaktif semua wilayah dengan tingkat tertentu, diurutkan alfabetis.
+     * Berbeda dari [getByLevel] yang suspend — ini mengembalikan Flow yang
+     * akan emit ulang setiap kali data di tabel berubah.
+     */
+    @Query("SELECT * FROM administrative_regions WHERE region_level = :level ORDER BY region_name ASC")
+    fun observeByLevel(level: RegionLevel): Flow<List<AdministrativeRegionEntity>>
+
+    /**
      * Ambil semua wilayah langsung di bawah induk tertentu, diurutkan alfabetis.
      * Digunakan untuk membangun hierarki pemilihan wilayah manual.
      */

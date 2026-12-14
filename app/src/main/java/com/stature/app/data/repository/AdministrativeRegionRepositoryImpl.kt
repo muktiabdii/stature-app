@@ -59,7 +59,7 @@ internal class AdministrativeRegionRepositoryImpl(
     }
 
     override fun observeRegionsByLevel(regionLevel: String): Flow<List<AdministrativeRegion>> {
-        return regionDao.getByLevel(RegionLevel.valueOf(regionLevel)).map { entities ->
+        return regionDao.observeByLevel(RegionLevel.valueOf(regionLevel)).map { entities ->
             entities.map { it.toDomain() }
         }
     }

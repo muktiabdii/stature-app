@@ -6,7 +6,6 @@ import com.stature.app.data.local.entity.GenderEntity
 import com.stature.app.data.local.entity.RecordStatus
 import com.stature.app.data.local.entity.SyncStatus
 import com.stature.app.data.mapper.toDomain
-import com.stature.app.data.mapper.toEntity
 import com.stature.app.domain.model.Child
 import com.stature.app.domain.repository.ChildRepository
 import kotlinx.coroutines.flow.Flow
@@ -62,21 +61,18 @@ internal class ChildRepositoryImpl(
         address: String,
         updatedByUserId: String,
     ) {
-        val existing = childDao.getById(childId)
-            ?: throw IllegalArgumentException("Child not found: $childId")
-
         val now = java.time.Instant.now().toString()
-        val updated = existing.copy(
+        val found = childDao.updateChildWithSync(
+            childId = childId,
             name = name,
             dateOfBirth = dateOfBirth,
             gender = GenderEntity.valueOf(gender),
             address = address,
             updatedByUserId = updatedByUserId,
             updatedAt = now,
-            syncStatus = SyncStatus.PENDING,
             pendingChangeId = UUID.randomUUID().toString(),
         )
-        childDao.update(updated)
+        if (!found) throw IllegalArgumentException("Child not found: $childId")
     }
 
     override suspend fun getChildById(childId: String): Child? {

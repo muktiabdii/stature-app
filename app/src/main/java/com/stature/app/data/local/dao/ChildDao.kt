@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import com.stature.app.data.local.entity.ChildEntity
@@ -47,9 +48,51 @@ interface ChildDao {
     @Upsert
     suspend fun upsert(child: ChildEntity)
 
-    /** Perbarui seluruh baris profil. */
+    /**
+     * Perbarui seluruh baris profil. */
     @Update
     suspend fun update(child: ChildEntity)
+
+    /**
+     * Baca profil, terapkan perubahan data profil dan kolom sinkronisasi,
+     * lalu simpan — semua dalam satu transaksi Room.
+     *
+     * Digunakan oleh editChild() di repository untuk memenuhi aturan
+     * "dalam satu transaksi" (docs/domain-rules.md §2).
+     *
+     * Hanya field yang diizinkan diedit yang diubah:
+     *   name, date_of_birth, gender, address,
+     *   updated_by_user_id, updated_at, sync_status, pending_change_id.
+     * Semua field lain (record_status, created_at, assigned_region_code, dll.)
+     * diambil dari baris yang sudah ada dan tidak disentuh.
+     *
+     * Mengembalikan true jika profil ditemukan dan diperbarui, false jika tidak ditemukan.
+     */
+    @Transaction
+    suspend fun updateChildWithSync(
+        childId: String,
+        name: String,
+        dateOfBirth: String,
+        gender: com.stature.app.data.local.entity.GenderEntity,
+        address: String,
+        updatedByUserId: String,
+        updatedAt: String,
+        pendingChangeId: String,
+    ): Boolean {
+        val existing = getById(childId) ?: return false
+        val updated = existing.copy(
+            name = name,
+            dateOfBirth = dateOfBirth,
+            gender = gender,
+            address = address,
+            updatedByUserId = updatedByUserId,
+            updatedAt = updatedAt,
+            syncStatus = SyncStatus.PENDING,
+            pendingChangeId = pendingChangeId,
+        )
+        update(updated)
+        return true
+    }
 
     /** Ambil profil berdasarkan ID, atau null jika tidak ditemukan. */
     @Query("SELECT * FROM children WHERE child_id = :childId")
