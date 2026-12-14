@@ -23,7 +23,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:3000/api/v1/\"")
+        }
         release {
+            buildConfigField("String", "BASE_URL", "\"https://staturemap.site/api/v1/\"")
             optimization {
                 enable = false
             }
@@ -53,6 +57,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
