@@ -12,6 +12,7 @@ import com.stature.app.data.repository.ChildRepositoryImpl
 import com.stature.app.data.repository.LocalUserRepositoryImpl
 import com.stature.app.data.repository.PendingServerChangeRepositoryImpl
 import com.stature.app.data.repository.ScreeningRepositoryImpl
+import com.stature.app.data.repository.SessionRepositoryImpl
 import com.stature.app.data.session.SecureTokenStorage
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.AuthRepository
@@ -19,6 +20,7 @@ import com.stature.app.domain.repository.ChildRepository
 import com.stature.app.domain.repository.LocalUserRepository
 import com.stature.app.domain.repository.PendingServerChangeRepository
 import com.stature.app.domain.repository.ScreeningRepository
+import com.stature.app.domain.repository.SessionRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -52,6 +54,11 @@ object RepositoryModule {
     @Singleton
     fun provideChildRepository(childDao: ChildDao): ChildRepository =
         ChildRepositoryImpl(childDao)
+
+    @Provides
+    @Singleton
+    fun provideSessionRepository(tokenStorage: SecureTokenStorage): SessionRepository =
+        SessionRepositoryImpl(tokenStorage)
 
     @Provides
     @Singleton
