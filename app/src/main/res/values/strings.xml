@@ -4,4 +4,12 @@
     <!-- Placeholder screen (sementara, akan dihapus setelah HomeScreen selesai) -->
     <string name="placeholder_screen_subtitle">Skrining dini stunting untuk tenaga kesehatan</string>
     <string name="placeholder_screen_note">Layar ini bersifat sementara</string>
+
+    <!-- Login error messages -->
+    <string name="login_error_invalid_credentials">Email atau kata sandi salah. Periksa kembali dan coba lagi.</string>
+    <string name="login_error_account_not_allowed">Akun ini tidak memiliki akses ke aplikasi Stature.</string>
+    <string name="login_error_no_connectivity">Tidak ada koneksi internet. Periksa jaringan Anda.</string>
+    <string name="login_error_timeout">Koneksi terlalu lambat. Coba lagi.</string>
+    <string name="login_error_server_error">Terjadi gangguan pada server. Coba beberapa saat lagi.</string>
+    <string name="login_error_unknown">Terjadi kesalahan. Coba lagi.</string>
 </resources>
