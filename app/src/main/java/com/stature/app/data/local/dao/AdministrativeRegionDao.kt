@@ -1,0 +1,69 @@
+package com.stature.app.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import com.stature.app.data.local.entity.AdministrativeRegionEntity
+import com.stature.app.data.local.entity.RegionLevel
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * DAO untuk tabel administrative_regions.
+ *
+ * Data wilayah bersifat read-heavy setelah inisialisasi awal.
+ * Pembaruan dilakukan secara batch saat login pertama atau saat versi berubah,
+ * sehingga insert menggunakan REPLACE untuk idempotency.
+ *
+ * Self-referencing FK (parent_code → region_code) mengharuskan induk disisipkan
+ * sebelum anak. Urutan insert diatur oleh caller (mis. RegionRepository).
+ */
+@Dao
+interface AdministrativeRegionDao {
+
+    /**
+     * Sisipkan atau timpa satu wilayah.
+     * REPLACE digunakan agar operasi idempoten saat data wilayah diperbarui dari server.
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(region: AdministrativeRegionEntity)
+
+    /**
+     * Sisipkan atau timpa batch wilayah.
+     * Caller bertanggung jawab memastikan urutan insert: induk sebelum anak.
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(regions: List<AdministrativeRegionEntity>)
+
+    /** Ambil satu wilayah berdasarkan kode, atau null jika tidak ditemukan. */
+    @Query("SELECT * FROM administrative_regions WHERE region_code = :regionCode")
+    suspend fun getByCode(regionCode: String): AdministrativeRegionEntity?
+
+    /** Ambil semua wilayah dengan tingkat tertentu. */
+    @Query("SELECT * FROM administrative_regions WHERE region_level = :level ORDER BY region_name ASC")
+    suspend fun getByLevel(level: RegionLevel): List<AdministrativeRegionEntity>
+
+    /**
+     * Ambil semua wilayah langsung di bawah induk tertentu, diurutkan alfabetis.
+     * Digunakan untuk membangun hierarki pemilihan wilayah manual.
+     */
+    @Query("SELECT * FROM administrative_regions WHERE parent_code = :parentCode ORDER BY region_name ASC")
+    suspend fun getChildren(parentCode: String): List<AdministrativeRegionEntity>
+
+    /**
+     * Observasi reaktif semua wilayah dengan tingkat VILLAGE di bawah induk tertentu.
+     * Digunakan pada layar pemilihan wilayah manual saat skrining.
+     */
+    @Query(
+        """
+        SELECT * FROM administrative_regions
+        WHERE region_level = 'VILLAGE' AND parent_code = :districtCode
+        ORDER BY region_name ASC
+        """
+    )
+    fun observeVillagesUnder(districtCode: String): Flow<List<AdministrativeRegionEntity>>
+
+    /** Periksa apakah ada data wilayah yang sudah tersimpan. */
+    @Query("SELECT COUNT(*) FROM administrative_regions")
+    suspend fun count(): Int
+}

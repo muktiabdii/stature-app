@@ -1,0 +1,182 @@
+package com.stature.app.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import com.stature.app.data.local.entity.ChildEntity
+import com.stature.app.data.local.entity.SyncStatus
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * DAO untuk tabel children.
+ *
+ * Profil tidak memiliki hapus fisik; gunakan record_status = INACTIVE.
+ * Kolom sinkronisasi (sync_status, sync_attempt_count, last_sync_error,
+ * synced_at, pending_change_id) diperbarui secara terpisah dari data profil
+ * untuk meminimalkan konflik dan menjaga atomisitas per operasi.
+ *
+ * Setiap operasi tulis yang mengubah data profil wajib dilakukan dalam satu
+ * transaksi yang juga memperbarui sync_status = PENDING dan pending_change_id baru
+ * (docs/domain-rules.md §2). Transaksi tersebut berada di repository layer,
+ * bukan di DAO ini.
+ */
+@Dao
+interface ChildDao {
+
+    /**
+     * Sisipkan profil baru.
+     * ABORT digunakan agar duplicate child_id gagal secara eksplisit.
+     */
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insert(child: ChildEntity)
+
+    /**
+     * Sisipkan atau timpa profil — digunakan saat menerapkan data dari server (pull).
+     * Caller wajib memastikan hanya profil dengan sync_status SYNCED yang dapat ditimpa
+     * (docs/domain-rules.md §8).
+     */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(child: ChildEntity)
+
+    /** Perbarui seluruh baris profil. */
+    @Update
+    suspend fun update(child: ChildEntity)
+
+    /** Ambil profil berdasarkan ID, atau null jika tidak ditemukan. */
+    @Query("SELECT * FROM children WHERE child_id = :childId")
+    suspend fun getById(childId: String): ChildEntity?
+
+    /** Observasi reaktif satu profil. Emit null jika profil tidak ditemukan. */
+    @Query("SELECT * FROM children WHERE child_id = :childId")
+    fun observeById(childId: String): Flow<ChildEntity?>
+
+    /**
+     * Observasi reaktif semua profil ACTIVE, diurutkan berdasarkan nama.
+     * Digunakan di layar daftar anak.
+     */
+    @Query(
+        """
+        SELECT * FROM children
+        WHERE record_status = 'ACTIVE'
+        ORDER BY name ASC
+        """
+    )
+    fun observeActiveChildren(): Flow<List<ChildEntity>>
+
+    /**
+     * Ambil semua profil yang menunggu sinkronisasi (PENDING), dibatasi jumlahnya
+     * untuk memenuhi batas batch push (maks 50 per permintaan, docs/api-contract.md).
+     */
+    @Query(
+        """
+        SELECT * FROM children
+        WHERE sync_status = 'PENDING'
+        ORDER BY updated_at ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun getPendingSync(limit: Int = 50): List<ChildEntity>
+
+    /**
+     * Ambil semua profil yang sedang dalam status SYNCING.
+     * Digunakan saat startup untuk mereset status yang tertinggal ke PENDING
+     * (docs/domain-rules.md §6).
+     */
+    @Query("SELECT * FROM children WHERE sync_status = 'SYNCING'")
+    suspend fun getSyncing(): List<ChildEntity>
+
+    // --- Pembaruan kolom sinkronisasi (targeted updates) ---
+
+    /** Perbarui status sinkronisasi dan waktu tersinkronisasi. */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = :syncStatus, synced_at = :syncedAt, last_sync_error = NULL,
+            pending_change_id = NULL
+        WHERE child_id = :childId
+        """
+    )
+    suspend fun markSynced(childId: String, syncStatus: SyncStatus, syncedAt: String)
+
+    /**
+     * Tandai profil sebagai gagal sinkronisasi.
+     * sync_attempt_count bertambah satu dan error code disimpan.
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = :syncStatus, last_sync_error = :errorCode,
+            sync_attempt_count = sync_attempt_count + 1
+        WHERE child_id = :childId
+        """
+    )
+    suspend fun markSyncFailed(childId: String, syncStatus: SyncStatus, errorCode: String)
+
+    /**
+     * Reset semua profil SYNCING ke PENDING.
+     * Dipanggil saat aplikasi atau SyncWorker dimulai ulang
+     * (docs/domain-rules.md §6).
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = 'PENDING'
+        WHERE sync_status = 'SYNCING'
+        """
+    )
+    suspend fun resetStuckSyncing()
+
+    /**
+     * Perbarui sync_attempt_count dan sync_status ke PENDING setelah reset manual.
+     * Digunakan saat Nakes meminta sinkronisasi ulang data yang FAILED karena
+     * retry habis (docs/domain-rules.md §6).
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = 'PENDING', sync_attempt_count = 0, last_sync_error = NULL
+        WHERE child_id = :childId AND sync_status = 'FAILED'
+        """
+    )
+    suspend fun resetFailedForRetry(childId: String)
+
+    /**
+     * Perbarui record_status dari data pull server setelah profil lokal menjadi SYNCED.
+     * Hanya record_status yang diperbarui; kolom lain tidak disentuh
+     * (docs/domain-rules.md §8).
+     */
+    @Query(
+        """
+        UPDATE children
+        SET record_status = :recordStatus
+        WHERE child_id = :childId
+        """
+    )
+    suspend fun updateRecordStatus(childId: String, recordStatus: String)
+
+    /**
+     * Perbarui pending_change_id setelah profil diedit.
+     * Dipanggil dalam satu transaksi bersama update data profil di repository.
+     */
+    @Query(
+        """
+        UPDATE children
+        SET pending_change_id = :pendingChangeId, sync_status = 'PENDING',
+            updated_at = :updatedAt, updated_by_user_id = :updatedByUserId
+        WHERE child_id = :childId
+        """
+    )
+    suspend fun markPendingChange(
+        childId: String,
+        pendingChangeId: String,
+        updatedAt: String,
+        updatedByUserId: String,
+    )
+
+    /** Jumlah total profil yang tersimpan. */
+    @Query("SELECT COUNT(*) FROM children")
+    suspend fun count(): Int
+}
