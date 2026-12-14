@@ -73,4 +73,16 @@ interface AdministrativeRegionDao {
     /** Periksa apakah ada data wilayah yang sudah tersimpan. */
     @Query("SELECT COUNT(*) FROM administrative_regions")
     suspend fun count(): Int
+
+    /**
+     * Observasi reaktif semua wilayah (untuk debugging/admin).
+     */
+    @Query("SELECT * FROM administrative_regions ORDER BY region_name ASC")
+    fun observeAllRegions(): kotlinx.coroutines.flow.Flow<List<AdministrativeRegionEntity>>
+
+    /**
+     * Ambil semua wilayah (untuk debugging/admin).
+     */
+    @Query("SELECT * FROM administrative_regions ORDER BY region_name ASC")
+    suspend fun getAll(): List<AdministrativeRegionEntity>
 }

@@ -40,4 +40,34 @@ interface PendingServerChangeDao {
      */
     @Query("DELETE FROM pending_server_changes WHERE child_id = :childId")
     suspend fun deleteByChildId(childId: String)
+
+    /**
+     * Hapus semua perubahan server yang tertunda.
+     */
+    @Query("DELETE FROM pending_server_changes")
+    suspend fun deleteAll()
+
+    /**
+     * Ambil semua perubahan server yang tertunda.
+     */
+    @Query("SELECT * FROM pending_server_changes ORDER BY received_at DESC")
+    suspend fun getAll(): List<PendingServerChangeEntity>
+
+    /**
+     * Observasi reaktif semua perubahan server yang tertunda.
+     */
+    @Query("SELECT * FROM pending_server_changes ORDER BY received_at DESC")
+    fun observeAll(): kotlinx.coroutines.flow.Flow<List<PendingServerChangeEntity>>
+
+    /**
+     * Observasi reaktif perubahan server yang tertunda untuk satu profil.
+     */
+    @Query("SELECT * FROM pending_server_changes WHERE child_id = :childId")
+    fun observeByChildId(childId: String): kotlinx.coroutines.flow.Flow<PendingServerChangeEntity?>
+
+    /**
+     * Jumlah total perubahan server yang tertunda.
+     */
+    @Query("SELECT COUNT(*) FROM pending_server_changes")
+    suspend fun count(): Int
 }

@@ -122,7 +122,40 @@ interface ScreeningDao {
     )
     suspend fun resetStuckSyncing()
 
+    /**
+     * Reset semua skrining FAILED untuk retry manual.
+     * Set sync_status = PENDING, sync_attempt_count = 0.
+     * Hanya untuk skrining yang status-nya FAILED.
+     */
+    @Query(
+        """
+        UPDATE screenings
+        SET sync_status = 'PENDING', sync_attempt_count = 0, last_sync_error = NULL
+        WHERE screening_id = :screeningId AND sync_status = 'FAILED'
+        """
+    )
+    suspend fun resetFailedForRetry(screeningId: String)
+
+    /** Jumlah total skrining yang tersimpan. */
+    @Query("SELECT COUNT(*) FROM screenings")
+    suspend fun count(): Int
+
     /** Jumlah total skrining yang tersimpan untuk satu anak. */
     @Query("SELECT COUNT(*) FROM screenings WHERE child_id = :childId")
     suspend fun countByChildId(childId: String): Int
+
+    /**
+     * Observasi reaktif semua skrining untuk semua anak ACTIVE.
+     * Query ini menggabungkan children ACTIVE dengan screenings miliknya.
+     * Diurutkan berdasarkan screened_at (terbaru pertama).
+     */
+    @Query(
+        """
+        SELECT s.* FROM screenings s
+        INNER JOIN children c ON s.child_id = c.child_id
+        WHERE c.record_status = 'ACTIVE'
+        ORDER BY s.screened_at DESC
+        """
+    )
+    fun observeAllActiveScreenings(): kotlinx.coroutines.flow.Flow<List<ScreeningEntity>>
 }

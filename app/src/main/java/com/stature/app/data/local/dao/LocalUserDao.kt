@@ -45,4 +45,10 @@ interface LocalUserDao {
      */
     @Query("DELETE FROM local_user")
     suspend fun deleteAll()
+
+    /**
+     * Observasi reaktif data pengguna lokal. Emit null jika belum ada.
+     */
+    @Query("SELECT * FROM local_user LIMIT 1")
+    fun observeActiveUser(): kotlinx.coroutines.flow.Flow<LocalUserEntity?>
 }
