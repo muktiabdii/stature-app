@@ -96,9 +96,69 @@ class SecureTokenStorage @Inject constructor(
             .apply()
     }
 
+    /**
+     * Menyimpan [expiresAt] (ISO 8601 UTC) dalam bentuk terenkripsi.
+     *
+     * Disimpan terpisah dari token agar dapat dibaca secara independen
+     * untuk pemeriksaan validitas sesi (domain-rules.md §1).
+     *
+     * @throws Exception jika operasi Keystore gagal
+     */
+    fun saveExpiresAt(expiresAt: String) {
+        val (iv, ciphertext) = KeystoreTokenEncryption.encrypt(expiresAt.toByteArray(Charsets.UTF_8))
+        prefs.edit()
+            .putString(KEY_EXPIRES_AT_IV, Base64.encodeToString(iv, Base64.NO_WRAP))
+            .putString(KEY_EXPIRES_AT_CT, Base64.encodeToString(ciphertext, Base64.NO_WRAP))
+            .apply()
+    }
+
+    /**
+     * Membaca dan mendekripsi expires_at yang tersimpan.
+     * Mengembalikan null jika belum ada atau tidak dapat didekripsi.
+     */
+    fun readExpiresAt(): String? {
+        val ivBase64 = prefs.getString(KEY_EXPIRES_AT_IV, null) ?: return null
+        val ciphertextBase64 = prefs.getString(KEY_EXPIRES_AT_CT, null) ?: return null
+        return try {
+            val iv = Base64.decode(ivBase64, Base64.NO_WRAP)
+            val ciphertext = Base64.decode(ciphertextBase64, Base64.NO_WRAP)
+            val plaintext = KeystoreTokenEncryption.decrypt(iv, ciphertext) ?: run {
+                clearExpiresAt()
+                return null
+            }
+            String(plaintext, Charsets.UTF_8)
+        } catch (_: Exception) {
+            clearExpiresAt()
+            null
+        }
+    }
+
+    /** Menghapus expires_at dari storage. */
+    fun clearExpiresAt() {
+        prefs.edit()
+            .remove(KEY_EXPIRES_AT_IV)
+            .remove(KEY_EXPIRES_AT_CT)
+            .apply()
+    }
+
+    /**
+     * Menghapus semua data sesi (token dan expires_at) sekaligus.
+     * Dipanggil saat logout atau saat sesi harus dihapus sepenuhnya.
+     */
+    fun clearAll() {
+        prefs.edit()
+            .remove(KEY_IV)
+            .remove(KEY_CIPHERTEXT)
+            .remove(KEY_EXPIRES_AT_IV)
+            .remove(KEY_EXPIRES_AT_CT)
+            .apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "stature_secure_token"
         private const val KEY_IV = "token_iv"
         private const val KEY_CIPHERTEXT = "token_ct"
+        private const val KEY_EXPIRES_AT_IV = "expires_at_iv"
+        private const val KEY_EXPIRES_AT_CT = "expires_at_ct"
     }
 }
