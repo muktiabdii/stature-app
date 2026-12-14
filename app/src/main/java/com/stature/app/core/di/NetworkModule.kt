@@ -2,7 +2,7 @@ package com.stature.app.core.di
 
 import com.stature.app.BuildConfig
 import com.stature.app.data.remote.api.AuthApiService
-import com.stature.app.data.remote.interceptor.NoOpTokenProvider
+import com.stature.app.data.remote.interceptor.SecureTokenProvider
 import com.stature.app.data.remote.interceptor.TokenInterceptor
 import com.stature.app.data.remote.interceptor.TokenProvider
 import dagger.Module
@@ -25,8 +25,8 @@ import javax.inject.Singleton
  * di `app/build.gradle.kts`. Debug menggunakan emulator loopback (10.0.2.2),
  * release menggunakan URL produksi. Jangan menggunakan hardcode URL di kode ini.
  *
- * [TokenProvider] di-bind ke [NoOpTokenProvider] di sini. Fase 4.2 akan
- * mengganti binding ini dengan implementasi berbasis DataStore + Android Keystore.
+ * [TokenProvider] di-bind ke [SecureTokenProvider] yang membaca token terenkripsi
+ * dari SharedPreferences via Android Keystore (AES/GCM). Lihat [com.stature.app.data.session.SecureTokenStorage].
  *
  * Timeout:
  * - Connect: 15 detik
@@ -41,7 +41,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideTokenProvider(): TokenProvider = NoOpTokenProvider()
+    fun provideTokenProvider(secureTokenProvider: SecureTokenProvider): TokenProvider =
+        secureTokenProvider
 
     @Provides
     @Singleton

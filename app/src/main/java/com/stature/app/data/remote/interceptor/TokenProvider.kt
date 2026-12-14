@@ -3,9 +3,8 @@ package com.stature.app.data.remote.interceptor
 /**
  * Abstraksi sumber access token untuk [TokenInterceptor].
  *
- * Fase 4.1 menyediakan implementasi stub [NoOpTokenProvider] yang selalu
- * mengembalikan null. Fase 4.2 akan menggantinya dengan implementasi berbasis
- * DataStore + Android Keystore via Hilt binding di [com.stature.app.core.di.NetworkModule].
+ * Implementasi aktif: [SecureTokenProvider] yang membaca token terenkripsi
+ * dari [com.stature.app.data.session.SecureTokenStorage].
  */
 interface TokenProvider {
     /**

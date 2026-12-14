@@ -7,7 +7,10 @@
 -->
 <full-backup-content>
     <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+        Ciphertext token (stature_secure_token.xml) dikecualikan dari backup.
+        Keystore key tidak ikut ter-backup sehingga ciphertext yang dipulihkan
+        ke perangkat lain tidak dapat didekripsi — ini justru perilaku yang benar.
+        Mengecualikan file mencegah ciphertext usang terpulihkan setelah logout.
+    -->
+    <exclude domain="sharedpref" path="stature_secure_token.xml" />
 </full-backup-content>

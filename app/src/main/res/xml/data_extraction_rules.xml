@@ -5,15 +5,14 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
+        <!--
+            Ciphertext token dikecualikan dari cloud backup (Android 12+).
+            Alasan sama dengan backup_rules.xml: Keystore key tidak ikut
+            ter-backup sehingga data ini tidak berguna di perangkat lain.
         -->
+        <exclude domain="sharedpref" path="stature_secure_token.xml" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="stature_secure_token.xml" />
     </device-transfer>
-    -->
 </data-extraction-rules>
