@@ -14,6 +14,9 @@ sealed interface AppStartupState {
     /** Pengguna terautentikasi tetapi belum memberikan persetujuan privasi. Navigasi ke PrivacyConsentScreen. */
     object RequiresPrivacyConsent : AppStartupState
 
-    /** Pengguna terautentikasi dan persetujuan privasi sudah diberikan. Navigasi ke Home. */
+    /** Persetujuan privasi disetujui tetapi master data wilayah belum tersimpan di lokal. Navigasi ke AdministrativeRegionSetupScreen. */
+    object RequiresRegionSetup : AppStartupState
+
+    /** Pengguna terautentikasi, persetujuan privasi diberikan, dan data wilayah lokal tersedia. Navigasi ke Home. */
     object Ready : AppStartupState
 }

@@ -2,6 +2,7 @@ package com.stature.app.core.di
 
 import com.stature.app.BuildConfig
 import com.stature.app.data.remote.api.AuthApiService
+import com.stature.app.data.remote.api.RegionApiService
 import com.stature.app.data.remote.interceptor.SecureTokenProvider
 import com.stature.app.data.remote.interceptor.TokenInterceptor
 import com.stature.app.data.remote.interceptor.TokenProvider
@@ -94,4 +95,9 @@ object NetworkModule {
     @Singleton
     fun provideAuthApiService(retrofit: Retrofit): AuthApiService =
         retrofit.create(AuthApiService::class.java)
+
+    @Provides
+    @Singleton
+    fun provideRegionApiService(retrofit: Retrofit): RegionApiService =
+        retrofit.create(RegionApiService::class.java)
 }

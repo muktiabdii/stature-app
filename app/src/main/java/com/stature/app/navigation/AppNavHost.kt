@@ -14,6 +14,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.stature.app.feature.auth.LoginScreen
 import com.stature.app.feature.auth.privacy.PrivacyConsentScreen
+import com.stature.app.feature.auth.region.AdministrativeRegionSetupScreen
 import com.stature.app.feature.auth.splash.SplashScreen
 import com.stature.app.feature.home.PlaceholderScreen
 import kotlinx.coroutines.launch
@@ -24,10 +25,10 @@ private const val TAG = "StatureStartup"
 // AppNavHost adalah satu-satunya titik pendaftaran seluruh destination aplikasi.
 //
 // Start destination: Splash (Compose SplashScreen).
-// AppEntryViewModel mengelola startupState (Loading, Unauthenticated, RequiresPrivacyConsent, Ready).
-// Saat startup, SplashScreen tampil sebagai layar pertama dan melakukan pemeriksaan sesi/consent di background.
+// AppEntryViewModel mengelola startupState (Loading, Unauthenticated, RequiresPrivacyConsent, RequiresRegionSetup, Ready).
+// Saat startup, SplashScreen tampil sebagai layar pertama dan melakukan pemeriksaan sesi/consent/wilayah di background.
 // Setelah inisialisasi dan durasi minimal 1 detik selesai, NavHost mengarahkan pengguna
-// secara langsung ke destination tujuan (Auth, PrivacyConsent, atau Home) dan menghapus
+// secara langsung ke destination tujuan (Auth, PrivacyConsent, RegionSetup, atau Home) dan menghapus
 // Splash dari back stack.
 //
 // NavController tidak diteruskan ke layar — gunakan callback lambda untuk navigasi.
@@ -57,6 +58,12 @@ fun AppNavHost(
                     popUpTo(Splash) { inclusive = true }
                 }
             }
+            is AppStartupState.RequiresRegionSetup -> {
+                Log.d(TAG, "AppNavHost: startup resolved to RequiresRegionSetup -> navigating to RegionSetup")
+                navController.navigate(RegionSetup) {
+                    popUpTo(Splash) { inclusive = true }
+                }
+            }
             is AppStartupState.Ready -> {
                 Log.d(TAG, "AppNavHost: startup resolved to Ready -> navigating to Home")
                 navController.navigate(Home) {
@@ -76,6 +83,12 @@ fun AppNavHost(
                 PostAuthDestination.PrivacyConsent -> {
                     Log.d(TAG, "AppNavHost: navigating from Auth to PrivacyConsent")
                     navController.navigate(PrivacyConsent) {
+                        popUpTo(Auth) { inclusive = true }
+                    }
+                }
+                PostAuthDestination.RegionSetup -> {
+                    Log.d(TAG, "AppNavHost: navigating from Auth to RegionSetup")
+                    navController.navigate(RegionSetup) {
                         popUpTo(Auth) { inclusive = true }
                     }
                 }
@@ -108,9 +121,20 @@ fun AppNavHost(
         composable<PrivacyConsent> {
             PrivacyConsentScreen(
                 onConsentAccepted = {
-                    Log.d(TAG, "AppNavHost: onConsentAccepted, navigating to Home")
-                    navController.navigate(Home) {
+                    Log.d(TAG, "AppNavHost: onConsentAccepted, navigating to RegionSetup")
+                    navController.navigate(RegionSetup) {
                         popUpTo(PrivacyConsent) { inclusive = true }
+                    }
+                },
+            )
+        }
+
+        composable<RegionSetup> {
+            AdministrativeRegionSetupScreen(
+                onStartClick = {
+                    Log.d(TAG, "AppNavHost: RegionSetup onStartClick, navigating to Home")
+                    navController.navigate(Home) {
+                        popUpTo(RegionSetup) { inclusive = true }
                     }
                 },
             )

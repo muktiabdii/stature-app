@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stature.app.domain.usecase.SavePrivacyConsentUseCase
+import com.stature.app.domain.usecase.SyncAdministrativeRegionsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,7 @@ private const val TAG = "StatureAuthNav"
 @HiltViewModel
 class PrivacyConsentViewModel @Inject constructor(
     private val savePrivacyConsentUseCase: SavePrivacyConsentUseCase,
+    private val syncAdministrativeRegionsUseCase: SyncAdministrativeRegionsUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PrivacyConsentUiState())
@@ -31,6 +33,10 @@ class PrivacyConsentViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true) }
             savePrivacyConsentUseCase(accepted = true)
             Log.d(TAG, "PrivacyConsentViewModel: privacy consent saved successfully")
+
+            // Sinkronisasi data wilayah setelah privacy consent disetujui (Fase 4.4.2)
+            syncAdministrativeRegionsUseCase()
+
             _uiState.update { it.copy(isLoading = false, isConsentSaved = true) }
         }
     }

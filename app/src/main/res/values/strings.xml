@@ -39,4 +39,20 @@
     <string name="privacy_point3_title">Siapa yang bisa melihat</string>
     <string name="privacy_point3_desc">Anda dan admin Dinas Kesehatan. Masyarakat umum hanya melihat angka ringkasan per wilayah, tanpa nama anak.</string>
     <string name="privacy_button_agree">Saya Mengerti dan Setuju</string>
+
+    <!-- Administrative Region Setup screen -->
+    <string name="region_setup_loading_title">Menyiapkan aplikasi untuk Anda</string>
+    <string name="region_setup_loading_subtitle">Hanya perlu sekali. Setelah ini aplikasi bisa dipakai tanpa internet.</string>
+    <string name="region_setup_loading_progress">Mengunduh daftar wilayah kerja…</string>
+
+    <string name="region_setup_success_title">Siap digunakan</string>
+    <string name="region_setup_success_subtitle">Daftar wilayah kerja sudah tersimpan. Anda dapat langsung mulai memeriksa balita di Posyandu.</string>
+    <string name="region_setup_active_region_label">Wilayah kerja aktif</string>
+    <string name="region_setup_button_start">Mulai</string>
+
+    <string name="region_setup_error_banner_title">Belum berhasil. Pastikan internet tersambung.</string>
+    <string name="region_setup_error_banner_desc">Sambungan terputus saat menyiapkan wilayah.</string>
+    <string name="region_setup_error_title">Belum dapat mengunduh data</string>
+    <string name="region_setup_error_subtitle">Pengunduhan terhenti sementara. Periksa sambungan data atau Wi-Fi Anda, lalu tekan tombol di bawah untuk melanjutkan.</string>
+    <string name="region_setup_button_retry">Coba Lagi</string>
 </resources>

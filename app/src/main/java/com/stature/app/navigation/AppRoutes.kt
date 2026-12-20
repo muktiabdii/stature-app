@@ -24,6 +24,10 @@ object Auth
 @Serializable
 object PrivacyConsent
 
+/** Penyiapan data wilayah administratif setelah persetujuan privasi (Fase 4.4.2). */
+@Serializable
+object RegionSetup
+
 /** Beranda setelah login dan inisialisasi selesai. */
 @Serializable
 object Home

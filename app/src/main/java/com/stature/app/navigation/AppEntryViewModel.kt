@@ -5,8 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.domain.model.SessionStatus
+import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.usecase.CheckSessionUseCase
 import com.stature.app.domain.usecase.GetPrivacyConsentUseCase
+import com.stature.app.domain.usecase.SyncAdministrativeRegionsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,14 +22,16 @@ private const val TAG = "StatureStartup"
 /**
  * ViewModel terpusat untuk mengelola startup flow dan navigation lifecycle awal.
  *
- * Mengoordinasikan [CheckSessionUseCase] dan [GetPrivacyConsentUseCase] saat
- * startup untuk menentukan [AppStartupState] tanpa memicu recomposition berulang
+ * Mengoordinasikan [CheckSessionUseCase], [GetPrivacyConsentUseCase], dan [SyncAdministrativeRegionsUseCase]
+ * saat startup untuk menentukan [AppStartupState] tanpa memicu recomposition berulang
  * atau flash layar login.
  */
 @HiltViewModel
 class AppEntryViewModel @Inject constructor(
     private val checkSessionUseCase: CheckSessionUseCase,
     private val getPrivacyConsentUseCase: GetPrivacyConsentUseCase,
+    private val syncAdministrativeRegionsUseCase: SyncAdministrativeRegionsUseCase,
+    private val administrativeRegionRepository: AdministrativeRegionRepository,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
@@ -43,7 +47,7 @@ class AppEntryViewModel @Inject constructor(
      *
      * Menjamin durasi minimal [MIN_SPLASH_DURATION_MS] (1 detik) tercapai pada
      * setiap cold launch (termasuk instalasi pertama, sesi aktif, maupun expired)
-     * agar Android System Splash Screen tampil secara konsisten.
+     * agar SplashScreen tampil secara konsisten.
      */
     fun checkStartupState() {
         viewModelScope.launch(dispatchers.io) {
@@ -59,10 +63,20 @@ class AppEntryViewModel @Inject constructor(
                 -> {
                     val consentAccepted = getPrivacyConsentUseCase()
                     Log.d(TAG, "AppEntryViewModel: active session, privacyConsentAccepted=$consentAccepted")
-                    if (consentAccepted) {
-                        AppStartupState.Ready
-                    } else {
+                    if (!consentAccepted) {
                         AppStartupState.RequiresPrivacyConsent
+                    } else {
+                        // Consent sudah diterima, periksa apakah data wilayah lokal sudah tersimpan
+                        val regionCount = administrativeRegionRepository.countRegions()
+                        Log.d(TAG, "AppEntryViewModel: local region count=$regionCount")
+                        if (regionCount > 0) {
+                            // Data wilayah lokal sudah ada -> siap ke Home, sync wilayah di background jika online
+                            syncAdministrativeRegionsUseCase()
+                            AppStartupState.Ready
+                        } else {
+                            // Data wilayah lokal belum ada -> perlukan Region Setup Screen
+                            AppStartupState.RequiresRegionSetup
+                        }
                     }
                 }
                 is SessionStatus.Unauthenticated,
@@ -89,16 +103,21 @@ class AppEntryViewModel @Inject constructor(
     /**
      * Dieksekusi setelah proses login sukses dari UI.
      * Memeriksa apakah persetujuan privasi sudah diberikan untuk menentukan
-     * destination berikutnya (PrivacyConsent atau Home).
+     * destination berikutnya (PrivacyConsent, RegionSetup, atau Home).
      */
     suspend fun resolvePostLoginDestination(): PostAuthDestination {
         Log.d(TAG, "AppEntryViewModel: resolving post-login destination...")
         val consentAccepted = getPrivacyConsentUseCase()
         Log.d(TAG, "AppEntryViewModel: post-login privacyConsentAccepted=$consentAccepted")
-        return if (consentAccepted) {
+        if (!consentAccepted) {
+            return PostAuthDestination.PrivacyConsent
+        }
+
+        val regionCount = administrativeRegionRepository.countRegions()
+        return if (regionCount > 0) {
             PostAuthDestination.Home
         } else {
-            PostAuthDestination.PrivacyConsent
+            PostAuthDestination.RegionSetup
         }
     }
 
@@ -113,5 +132,6 @@ class AppEntryViewModel @Inject constructor(
  */
 enum class PostAuthDestination {
     PrivacyConsent,
+    RegionSetup,
     Home,
 }
