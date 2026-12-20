@@ -5,8 +5,24 @@
     <string name="placeholder_screen_subtitle">Skrining dini stunting untuk tenaga kesehatan</string>
     <string name="placeholder_screen_note">Layar ini bersifat sementara</string>
 
+    <!-- Login screen -->
+    <string name="login_title">Masuk</string>
+    <string name="login_subtitle">Gunakan akun dari Dinas Kesehatan.</string>
+    <string name="login_label_email">Email</string>
+    <string name="login_placeholder_email">nama@contoh.id</string>
+    <string name="login_label_password">Kata sandi</string>
+    <string name="login_placeholder_password">Masukkan kata sandi</string>
+    <string name="login_button">Masuk</string>
+    <string name="login_button_loading">Memeriksa\u2026</string>
+    <string name="login_no_account_line1">Belum punya akun?</string>
+    <string name="login_no_account_line2">Hubungi admin Dinas Kesehatan setempat.</string>
+    <string name="login_show_password">Tampilkan kata sandi</string>
+    <string name="login_hide_password">Sembunyikan kata sandi</string>
+    <string name="login_banner_offline">Untuk masuk pertama kali, sambungkan internet.</string>
+    <string name="login_banner_inactive_account">Akun Anda tidak aktif. Hubungi admin Dinas Kesehatan.</string>
+
     <!-- Login error messages -->
-    <string name="login_error_invalid_credentials">Email atau kata sandi salah. Periksa kembali dan coba lagi.</string>
+    <string name="login_error_invalid_credentials">Email atau kata sandi salah. Periksa lagi.</string>
     <string name="login_error_account_not_allowed">Akun ini tidak memiliki akses ke aplikasi Stature.</string>
     <string name="login_error_no_connectivity">Tidak ada koneksi internet. Periksa jaringan Anda.</string>
     <string name="login_error_timeout">Koneksi terlalu lambat. Coba lagi.</string>

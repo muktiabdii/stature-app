@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Sumber: app/src/main/assets/design/ilustrasi_privacy_content.svg
+    Dimensi asli: 108x96, viewBox 0 0 108 96
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="96dp"
+    android:viewportWidth="108"
+    android:viewportHeight="96">
+
+    <!-- Document outer shadow/border -->
+    <path
+        android:fillColor="#E4ECE9"
+        android:strokeColor="#C5D3D0"
+        android:strokeWidth="1.5"
+        android:pathData="M26,14 L80,14 C84.4153,14 88,17.5847 88,22 L88,84 C88,88.4153 84.4153,92 80,92 L26,92 C21.5847,92 18,88.4153 18,84 L18,22 C18,17.5847 21.5847,14 26,14 Z" />
+
+    <!-- Document white inner -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M29,22 L77,22 C79.7596,22 82,24.2404 82,27 L82,83 C82,85.7596 79.7596,88 77,88 L29,88 C26.2404,88 24,85.7596 24,83 L24,27 C24,24.2404 26.2404,22 29,22 Z" />
+
+    <!-- Top clip / notch -->
+    <path
+        android:fillColor="#267C78"
+        android:pathData="M45,10 L61,10 C62.6557,10 64,11.3443 64,13 L64,17 C64,18.6557 62.6557,20 61,20 L45,20 C43.3443,20 42,18.6557 42,17 L42,13 C42,11.3443 43.3443,10 45,10 Z" />
+
+    <!-- Notch circle -->
+    <path
+        android:fillColor="#F6F8F7"
+        android:pathData="M53,12.5 A2.5,2.5 0 1,1 53,17.5 A2.5,2.5 0 1,1 53,12.5 Z" />
+
+    <!-- Title bar placeholder -->
+    <path
+        android:fillColor="#DCEFEB"
+        android:pathData="M33,32 L59,32 C60.1038,32 61,32.8962 61,34 C61,35.1038 60.1038,36 59,36 L33,36 C31.8962,36 31,35.1038 31,34 C31,32.8962 31.8962,32 33,32 Z" />
+
+    <!-- Line 1 -->
+    <path
+        android:fillColor="#E4ECE9"
+        android:pathData="M32.5,41 L73.5,41 C74.3279,41 75,41.6721 75,42.5 C75,43.3279 74.3279,44 73.5,44 L32.5,44 C31.6721,44 31,43.3279 31,42.5 C31,41.6721 31.6721,41 32.5,41 Z" />
+
+    <!-- Line 2 -->
+    <path
+        android:fillColor="#E4ECE9"
+        android:pathData="M32.5,48 L67.5,48 C68.3279,48 69,48.6721 69,49.5 C69,50.3279 68.3279,51 67.5,51 L32.5,51 C31.6721,51 31,50.3279 31,49.5 C31,48.6721 31.6721,48 32.5,48 Z" />
+
+    <!-- Line 3 -->
+    <path
+        android:fillColor="#E4ECE9"
+        android:pathData="M32.5,55 L71.5,55 C72.3279,55 73,55.6721 73,56.5 C73,57.3279 72.3279,58 71.5,58 L32.5,58 C31.6721,58 31,57.3279 31,56.5 C31,55.6721 31.6721,55 32.5,55 Z" />
+
+    <!-- Checkbox circle -->
+    <path
+        android:fillColor="#DCEFEB"
+        android:pathData="M35,63 A6,6 0 1,1 35,75 A6,6 0 1,1 35,63 Z" />
+
+    <!-- Checkmark stroke (approximated as filled path) -->
+    <path
+        android:fillColor="#267C78"
+        android:strokeColor="#267C78"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M32.5,69 L34.5,71 L37.5,67" />
+
+    <!-- Checkbox label bar -->
+    <path
+        android:fillColor="#DCEFEB"
+        android:pathData="M46.5,67.5 L71.5,67.5 C72.3279,67.5 73,68.1721 73,69 L73,69.5 C73,70.3279 72.3279,71 71.5,71 L46.5,71 C45.6721,71 45,70.3279 45,69.5 L45,69 C45,68.1721 45.6721,67.5 46.5,67.5 Z" />
+
+    <!-- Orange accent bar -->
+    <path
+        android:fillColor="#F2A65A"
+        android:pathData="M72,40 L72,52 C72,53.1038 72.8962,54 74,54 C75.1038,54 76,53.1038 76,52 L76,40 C76,38.8962 75.1038,38 74,38 C72.8962,38 72,38.8962 72,40 Z" />
+</vector>

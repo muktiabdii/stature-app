@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Sumber: app/src/main/assets/design/ilustrasi_download_wilayah.svg
+    Dimensi asli: 160x120, viewBox 0 0 160 120
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="120dp"
+    android:viewportWidth="160"
+    android:viewportHeight="120">
+
+    <!-- Cloud left -->
+    <path
+        android:fillColor="#DCEFEB"
+        android:pathData="M42,80 C34.268,80 28,73.732 28,66 C28,59.206 32.846,53.544 39.297,52.261 C40.669,41.874 49.52,34 60.333,34 C68.966,34 76.368,39.012 79.528,46.216 C82.164,43.618 85.808,42 89.833,42 C97.565,42 103.833,48.268 103.833,56 C103.833,56.685 103.784,57.359 103.689,58.018 C107.962,59.489 111,63.491 111,68.2 C111,74.717 105.717,80 99.2,80 Z" />
+
+    <!-- Cloud right circle -->
+    <path
+        android:fillColor="#E4F7FF"
+        android:pathData="M118,58 A16,16 0 1,1 118,90 A16,16 0 1,1 118,58 Z" />
+
+    <!-- Cloud right pill -->
+    <path
+        android:fillColor="#E4F7FF"
+        android:pathData="M89,70 L117,70 C121.967,70 126,74.0328 126,79 C126,83.9672 121.967,88 117,88 L89,88 C84.0328,88 80,83.9672 80,79 C80,74.0328 84.0328,70 89,70 Z" />
+
+    <!-- Ruler / bar background -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#C5D3D0"
+        android:strokeWidth="1.5"
+        android:pathData="M40,66 L124,66 C127.311,66 130,68.6885 130,72 L130,86 C130,89.3115 127.311,92 124,92 L40,92 C36.6885,92 34,89.3115 34,86 L34,72 C34,68.6885 36.6885,66 40,66 Z" />
+
+    <!-- Ruler header orange -->
+    <path
+        android:fillColor="#F2A65A"
+        android:pathData="M36,66 L128,66 C129.104,66 130,66.8962 130,68 L130,70 C130,71.1038 129.104,72 128,72 L36,72 C34.8962,72 34,71.1038 34,70 L34,68 C34,66.8962 34.8962,66 36,66 Z" />
+
+    <!-- Tick marks — tall -->
+    <path
+        android:strokeColor="#263B43"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M46,72 L46,84" />
+    <path
+        android:strokeColor="#263B43"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M66,72 L66,84" />
+    <path
+        android:strokeColor="#263B43"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M86,72 L86,84" />
+    <path
+        android:strokeColor="#263B43"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M106,72 L106,84" />
+
+    <!-- Tick marks — short -->
+    <path
+        android:strokeColor="#52666D"
+        android:strokeLineCap="round"
+        android:pathData="M56,72 L56,79" />
+    <path
+        android:strokeColor="#52666D"
+        android:strokeLineCap="round"
+        android:pathData="M76,72 L76,79" />
+    <path
+        android:strokeColor="#52666D"
+        android:strokeLineCap="round"
+        android:pathData="M96,72 L96,79" />
+    <path
+        android:strokeColor="#52666D"
+        android:strokeLineCap="round"
+        android:pathData="M116,72 L116,79" />
+
+    <!-- Map pin circle -->
+    <path
+        android:fillColor="#267C78"
+        android:pathData="M124,32 A14,14 0 1,1 124,60 A14,14 0 1,1 124,32 Z" />
+
+    <!-- Map pin icon -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M124,39 C121.79,39 120,40.79 120,43 C120,46 124,51 124,51 C124,51 128,46 128,43 C128,40.79 126.21,39 124,39 Z M124,44.5 A1.5,1.5 0 1,1 124,41.5 A1.5,1.5 0 1,1 124,44.5 Z" />
+</vector>

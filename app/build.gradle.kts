@@ -24,7 +24,7 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "BASE_URL", "\"http://10.0.2.2:3000/api/v1/\"")
+            buildConfigField("String", "BASE_URL", "\"https://staturemap.site/api/v1/\"")
         }
         release {
             buildConfigField("String", "BASE_URL", "\"https://staturemap.site/api/v1/\"")
@@ -90,6 +90,7 @@ dependencies {
     // AndroidX Hilt
     implementation(libs.androidx.hilt.work)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.hilt.navigation.compose)
     ksp(libs.androidx.hilt.compiler)
 
     // Database — Room
