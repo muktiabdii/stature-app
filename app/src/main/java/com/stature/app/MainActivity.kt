@@ -7,9 +7,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.stature.app.core.ui.theme.StatureTheme
 import com.stature.app.navigation.AppEntryViewModel
 import com.stature.app.navigation.AppNavHost
+import com.stature.app.navigation.AppStartupState
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -18,7 +20,12 @@ class MainActivity : ComponentActivity() {
     private val appEntryViewModel: AppEntryViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        splashScreen.setKeepOnScreenCondition {
+            appEntryViewModel.startupState.value == AppStartupState.Loading
+        }
 
         enableEdgeToEdge()
         setContent {

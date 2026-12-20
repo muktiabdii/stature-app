@@ -4,7 +4,14 @@
     <!-- Theme utama Stature -->
     <style name="Theme.Stature" parent="android:Theme.Material.Light.NoActionBar">
         <!-- windowBackground disamakan dengan stature_background (#F6F8F7)
-             agar tidak terjadi flash putih saat Activity pertama kali dimuat sebelum Compose dirender -->
+             agar tidak terjadi flash putih saat installSplashScreen() mengganti theme dari Starting ke Theme.Stature -->
         <item name="android:windowBackground">@color/stature_background</item>
+    </style>
+
+    <!-- Theme untuk AndroidX SplashScreen API (minSdk 26+) -->
+    <style name="Theme.Stature.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/stature_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_stature_splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Stature</item>
     </style>
 </resources>

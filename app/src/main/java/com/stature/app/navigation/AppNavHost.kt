@@ -2,7 +2,6 @@ package com.stature.app.navigation
 
 import android.util.Log
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -15,7 +14,6 @@ import androidx.navigation.compose.rememberNavController
 import com.stature.app.feature.auth.LoginScreen
 import com.stature.app.feature.auth.privacy.PrivacyConsentScreen
 import com.stature.app.feature.auth.region.AdministrativeRegionSetupScreen
-import com.stature.app.feature.auth.splash.SplashScreen
 import com.stature.app.feature.home.PlaceholderScreen
 import kotlinx.coroutines.launch
 
@@ -24,12 +22,11 @@ private const val TAG = "StatureStartup"
 // ── Root NavHost ──────────────────────────────────────────────────────────────
 // AppNavHost adalah satu-satunya titik pendaftaran seluruh destination aplikasi.
 //
-// Start destination: Splash (Compose SplashScreen).
-// AppEntryViewModel mengelola startupState (Loading, Unauthenticated, RequiresPrivacyConsent, RequiresRegionSetup, Ready).
-// Saat startup, SplashScreen tampil sebagai layar pertama dan melakukan pemeriksaan sesi/consent/wilayah di background.
-// Setelah inisialisasi dan durasi minimal 1 detik selesai, NavHost mengarahkan pengguna
-// secara langsung ke destination tujuan (Auth, PrivacyConsent, RegionSetup, atau Home) dan menghapus
-// Splash dari back stack.
+// Android System Splash Screen (via AndroidX SplashScreen API) menahan tampilan native
+// splash di layar selama appEntryViewModel.startupState bernilai Loading.
+// NavHost baru dibuat setelah startupState siap dengan startDestination yang tepat
+// (Auth, PrivacyConsent, RegionSetup, atau Home) sehingga LoginScreen tidak pernah dirender atau di-flash
+// ketika sesi pengguna sudah aktif.
 //
 // NavController tidak diteruskan ke layar — gunakan callback lambda untuk navigasi.
 
@@ -42,37 +39,24 @@ fun AppNavHost(
     val startupState by appEntryViewModel.startupState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
 
-    // Navigasi awal dari Splash ke destination sasaran setelah startupState siap
-    LaunchedEffect(startupState) {
-        Log.d(TAG, "AppNavHost: LaunchedEffect(startupState=$startupState)")
-        when (startupState) {
-            is AppStartupState.Unauthenticated -> {
-                Log.d(TAG, "AppNavHost: startup resolved to Unauthenticated -> navigating to Auth")
-                navController.navigate(Auth) {
-                    popUpTo(Splash) { inclusive = true }
-                }
-            }
-            is AppStartupState.RequiresPrivacyConsent -> {
-                Log.d(TAG, "AppNavHost: startup resolved to RequiresPrivacyConsent -> navigating to PrivacyConsent")
-                navController.navigate(PrivacyConsent) {
-                    popUpTo(Splash) { inclusive = true }
-                }
-            }
-            is AppStartupState.RequiresRegionSetup -> {
-                Log.d(TAG, "AppNavHost: startup resolved to RequiresRegionSetup -> navigating to RegionSetup")
-                navController.navigate(RegionSetup) {
-                    popUpTo(Splash) { inclusive = true }
-                }
-            }
-            is AppStartupState.Ready -> {
-                Log.d(TAG, "AppNavHost: startup resolved to Ready -> navigating to Home")
-                navController.navigate(Home) {
-                    popUpTo(Splash) { inclusive = true }
-                }
-            }
-            is AppStartupState.Loading -> Unit
-        }
+    // Dalam kondisi Loading, System Splash Screen (setKeepOnScreenCondition)
+    // menahan layar native di atas Activity Window. NavHost belum dibuat agar LoginScreen
+    // tidak pernah dirender atau di-flash ketika sesi aktif.
+    val currentStartupState = startupState
+    if (currentStartupState is AppStartupState.Loading) {
+        return
     }
+
+    // Tentukan startDestination awal langsung dari hasil startupState
+    val initialRoute: Any = when (currentStartupState) {
+        is AppStartupState.Unauthenticated -> Auth
+        is AppStartupState.RequiresPrivacyConsent -> PrivacyConsent
+        is AppStartupState.RequiresRegionSetup -> RegionSetup
+        is AppStartupState.Ready -> Home
+        else -> Auth
+    }
+
+    Log.d(TAG, "AppNavHost: Creating NavHost with startDestination=$initialRoute")
 
     val handleLoginSuccess: () -> Unit = {
         Log.d(TAG, "AppNavHost: handleLoginSuccess invoked")
@@ -104,13 +88,9 @@ fun AppNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = Splash,
+        startDestination = initialRoute,
         modifier = modifier,
     ) {
-        composable<Splash> {
-            SplashScreen()
-        }
-
         composable<Auth> {
             LoginScreen(
                 onLoginSuccess = handleLoginSuccess,

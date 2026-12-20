@@ -10,7 +10,6 @@ import com.stature.app.domain.usecase.CheckSessionUseCase
 import com.stature.app.domain.usecase.GetPrivacyConsentUseCase
 import com.stature.app.domain.usecase.SyncAdministrativeRegionsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -44,10 +43,6 @@ class AppEntryViewModel @Inject constructor(
 
     /**
      * Evaluasi status inisialisasi aplikasi secara terpusat saat startup.
-     *
-     * Menjamin durasi minimal [MIN_SPLASH_DURATION_MS] (1 detik) tercapai pada
-     * setiap cold launch (termasuk instalasi pertama, sesi aktif, maupun expired)
-     * agar SplashScreen tampil secara konsisten.
      */
     fun checkStartupState() {
         viewModelScope.launch(dispatchers.io) {
@@ -87,14 +82,6 @@ class AppEntryViewModel @Inject constructor(
                 }
             }
 
-            // Garansi durasi minimal splash screen 1000 ms pada cold start
-            val elapsedTime = System.currentTimeMillis() - startTime
-            val remainingDelay = MIN_SPLASH_DURATION_MS - elapsedTime
-            if (remainingDelay > 0) {
-                Log.d(TAG, "AppEntryViewModel: startup check took ${elapsedTime}ms, waiting remaining ${remainingDelay}ms for min splash duration")
-                delay(remainingDelay)
-            }
-
             Log.d(TAG, "AppEntryViewModel: resolved startupState=$newState after ${System.currentTimeMillis() - startTime}ms")
             _startupState.value = newState
         }
@@ -119,11 +106,6 @@ class AppEntryViewModel @Inject constructor(
         } else {
             PostAuthDestination.RegionSetup
         }
-    }
-
-    companion object {
-        /** Durasi minimal tampilan splash screen pada cold launch (1 detik). */
-        private const val MIN_SPLASH_DURATION_MS = 1000L
     }
 }
 
