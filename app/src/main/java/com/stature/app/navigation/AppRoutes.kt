@@ -12,11 +12,19 @@ import kotlinx.serialization.Serializable
 // Tambahkan argumen pada class yang memerlukannya saat fitur diimplementasikan.
 // Jangan mendefinisikan route sebelum ada kebutuhan nyata.
 
-/** Auth flow — login dan persetujuan privasi. */
+/** Startup / Splash route. */
+@Serializable
+object Splash
+
+/** Auth flow — login. */
 @Serializable
 object Auth
 
-/** Beranda setelah login berhasil. */
+/** Persetujuan privasi pada penggunaan pertama. */
+@Serializable
+object PrivacyConsent
+
+/** Beranda setelah login dan inisialisasi selesai. */
 @Serializable
 object Home
 

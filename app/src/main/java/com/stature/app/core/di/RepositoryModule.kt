@@ -5,6 +5,7 @@ import com.stature.app.data.local.dao.ChildDao
 import com.stature.app.data.local.dao.LocalUserDao
 import com.stature.app.data.local.dao.PendingServerChangeDao
 import com.stature.app.data.local.dao.ScreeningDao
+import com.stature.app.data.local.preferences.UserPreferencesStorage
 import com.stature.app.data.remote.api.AuthApiService
 import com.stature.app.data.repository.AdministrativeRegionRepositoryImpl
 import com.stature.app.data.repository.AuthRepositoryImpl
@@ -13,6 +14,7 @@ import com.stature.app.data.repository.LocalUserRepositoryImpl
 import com.stature.app.data.repository.PendingServerChangeRepositoryImpl
 import com.stature.app.data.repository.ScreeningRepositoryImpl
 import com.stature.app.data.repository.SessionRepositoryImpl
+import com.stature.app.data.repository.UserPreferencesRepositoryImpl
 import com.stature.app.data.session.SecureTokenStorage
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.AuthRepository
@@ -21,6 +23,7 @@ import com.stature.app.domain.repository.LocalUserRepository
 import com.stature.app.domain.repository.PendingServerChangeRepository
 import com.stature.app.domain.repository.ScreeningRepository
 import com.stature.app.domain.repository.SessionRepository
+import com.stature.app.domain.repository.UserPreferencesRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -74,8 +77,11 @@ object RepositoryModule {
 
     @Provides
     @Singleton
-    fun provideLocalUserRepository(localUserDao: LocalUserDao): LocalUserRepository =
-        LocalUserRepositoryImpl(localUserDao)
+    fun provideLocalUserRepository(
+        localUserDao: LocalUserDao,
+        regionDao: AdministrativeRegionDao,
+    ): LocalUserRepository =
+        LocalUserRepositoryImpl(localUserDao, regionDao)
 
     @Provides
     @Singleton
@@ -83,5 +89,11 @@ object RepositoryModule {
         pendingChangeDao: PendingServerChangeDao,
     ): PendingServerChangeRepository =
         PendingServerChangeRepositoryImpl(pendingChangeDao)
-}
 
+    @Provides
+    @Singleton
+    fun provideUserPreferencesRepository(
+        preferencesStorage: UserPreferencesStorage,
+    ): UserPreferencesRepository =
+        UserPreferencesRepositoryImpl(preferencesStorage)
+}

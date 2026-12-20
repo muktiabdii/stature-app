@@ -1,5 +1,6 @@
 package com.stature.app.data.repository
 
+import android.util.Log
 import com.stature.app.core.common.result.AppResult
 import com.stature.app.data.mapper.toAuthResult
 import com.stature.app.data.remote.api.AuthApiService
@@ -12,6 +13,8 @@ import com.stature.app.domain.model.toLoginError
 import com.stature.app.domain.repository.AuthRepository
 import com.stature.app.domain.repository.LocalUserRepository
 import java.time.Instant
+
+private const val TAG = "StatureAuthNav"
 
 /**
  * Implementasi [AuthRepository].
@@ -42,38 +45,42 @@ internal class AuthRepositoryImpl(
         }
 
         if (networkResult is AppResult.Failure) {
+            Log.d(TAG, "AuthRepositoryImpl: login API network call failed: ${networkResult.error}")
             return AppResult.Failure(networkResult.error.toLoginError())
         }
 
         val responseDto = (networkResult as AppResult.Success).value
+        Log.d(TAG, "AuthRepositoryImpl: login API call succeeded")
+
         // 2. Tolak akun yang bukan NAKES.
-        // Cek dilakukan dua lapis:
-        // - role != "NAKES": menolak ADMIN dan role lain yang tidak dikenal.
-        // - workRegionCode == null: jaring pengaman tambahan sesuai api-contract.md
-        //   yang mendefinisikan ADMIN dengan work_region_code null.
         val user = responseDto.data.user
         if (user.role != ROLE_NAKES || user.workRegionCode == null) {
+            Log.d(TAG, "AuthRepositoryImpl: user rejected, role=${user.role}, workRegionCode=${user.workRegionCode}")
             return AppResult.Failure(LoginError.AccountNotAllowed)
         }
 
+        Log.d(TAG, "AuthRepositoryImpl: user validation passed, role=NAKES")
         val authResult = responseDto.toAuthResult()
 
         // 3. Simpan token dan expires_at ke secure storage
         return try {
+            Log.d(TAG, "AuthRepositoryImpl: saving token and expiresAt to SecureTokenStorage")
             tokenStorage.saveToken(authResult.accessToken)
             tokenStorage.saveExpiresAt(authResult.expiresAt)
+            Log.d(TAG, "AuthRepositoryImpl: token and expiresAt saved successfully")
 
             // 4. Simpan data pengguna ke Room
+            Log.d(TAG, "AuthRepositoryImpl: starting local_user persistence...")
             localUserRepository.upsertLocalUser(
                 userId = authResult.user.userId,
                 workRegionCode = authResult.user.workRegionCode,
                 lastLoginAt = Instant.now().toString(),
             )
+            Log.d(TAG, "AuthRepositoryImpl: local_user persistence succeeded")
 
             AppResult.Success(authResult)
         } catch (e: Exception) {
-            // Keystore atau database gagal — hapus token yang mungkin sebagian tersimpan
-            // agar state tidak inkonsisten, kemudian laporkan ke caller.
+            Log.e(TAG, "AuthRepositoryImpl: persistence failed with exception: ${e.javaClass.simpleName} - ${e.message}", e)
             tokenStorage.clearAll()
             AppResult.Failure(LoginError.Unknown(e))
         }

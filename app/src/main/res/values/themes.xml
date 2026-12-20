@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Stature" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Theme utama Stature -->
+    <style name="Theme.Stature" parent="android:Theme.Material.Light.NoActionBar">
+        <!-- windowBackground disamakan dengan stature_background (#F6F8F7)
+             agar tidak terjadi flash putih saat Activity pertama kali dimuat sebelum Compose dirender -->
+        <item name="android:windowBackground">@color/stature_background</item>
+    </style>
 </resources>

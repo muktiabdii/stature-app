@@ -1,12 +1,13 @@
 package com.stature.app.feature.auth
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
+import com.stature.app.core.common.result.AppResult
 import com.stature.app.domain.model.LoginError
 import com.stature.app.domain.usecase.CheckSessionUseCase
 import com.stature.app.domain.usecase.LoginUseCase
-import com.stature.app.core.common.result.AppResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private const val TAG = "StatureAuthNav"
 
 /**
  * ViewModel untuk layar login.
@@ -67,6 +70,7 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch(dispatchers.io) {
             _uiState.update { it.copy(isLoading = true) }
             val status = checkSessionUseCase()
+            Log.d(TAG, "LoginViewModel: checkSession completed, status=$status")
             _uiState.update { it.copy(isLoading = false, sessionCheckResult = status) }
         }
     }
@@ -98,9 +102,11 @@ class LoginViewModel @Inject constructor(
 
             when (val result = loginUseCase(state.email, state.password)) {
                 is AppResult.Success -> {
+                    Log.d(TAG, "LoginViewModel: loginUseCase succeeded, setting loginSuccess = true")
                     _uiState.update { it.copy(isLoading = false, loginSuccess = true) }
                 }
                 is AppResult.Failure -> {
+                    Log.d(TAG, "LoginViewModel: loginUseCase failed with error ${result.error}")
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -114,6 +120,7 @@ class LoginViewModel @Inject constructor(
 
     /** Membersihkan loginSuccess setelah UI menangani navigasi. */
     fun onLoginSuccessConsumed() {
+        Log.d(TAG, "LoginViewModel: onLoginSuccessConsumed called")
         _uiState.update { it.copy(loginSuccess = false) }
     }
 

@@ -28,4 +28,15 @@
     <string name="login_error_timeout">Koneksi terlalu lambat. Coba lagi.</string>
     <string name="login_error_server_error">Terjadi gangguan pada server. Coba beberapa saat lagi.</string>
     <string name="login_error_unknown">Terjadi kesalahan. Coba lagi.</string>
+
+    <!-- Privacy Consent screen -->
+    <string name="privacy_title">Sebelum mulai</string>
+    <string name="privacy_subtitle">Mohon baca singkat tentang data yang Anda catat.</string>
+    <string name="privacy_point1_title">Data yang dicatat</string>
+    <string name="privacy_point1_desc">Nama, tanggal lahir, jenis kelamin, alamat, dan tinggi badan anak, serta lokasi pemeriksaan.</string>
+    <string name="privacy_point2_title">Untuk apa</string>
+    <string name="privacy_point2_desc">Membantu skrining awal stunting dan memantau sebaran hasil per wilayah.</string>
+    <string name="privacy_point3_title">Siapa yang bisa melihat</string>
+    <string name="privacy_point3_desc">Anda dan admin Dinas Kesehatan. Masyarakat umum hanya melihat angka ringkasan per wilayah, tanpa nama anak.</string>
+    <string name="privacy_button_agree">Saya Mengerti dan Setuju</string>
 </resources>

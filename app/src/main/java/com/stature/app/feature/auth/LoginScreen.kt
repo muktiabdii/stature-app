@@ -1,5 +1,6 @@
 package com.stature.app.feature.auth
 
+import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,6 +41,8 @@ import com.stature.app.core.ui.theme.TextSecondary
 import com.stature.app.domain.model.SessionStatus
 import com.stature.app.feature.auth.components.AppLogoHeader
 
+private const val TAG = "StatureAuthNav"
+
 /**
  * Layar login Stature.
  *
@@ -71,16 +74,22 @@ fun LoginScreen(
     // Tangani loginSuccess sebagai one-time event
     LaunchedEffect(uiState.loginSuccess) {
         if (uiState.loginSuccess) {
-            viewModel.onLoginSuccessConsumed()
+            Log.d(TAG, "LoginScreen: loginSuccess is true, triggering onLoginSuccess()")
             onLoginSuccess()
+            viewModel.onLoginSuccessConsumed()
         }
     }
 
     // Tangani sesi aktif atau grace period
     LaunchedEffect(uiState.sessionCheckResult) {
-        when (uiState.sessionCheckResult) {
+        val result = uiState.sessionCheckResult
+        Log.d(TAG, "LoginScreen: sessionCheckResult=$result")
+        when (result) {
             is SessionStatus.Active,
-            is SessionStatus.OfflineGracePeriod -> onSessionActive()
+            is SessionStatus.OfflineGracePeriod -> {
+                Log.d(TAG, "LoginScreen: active session detected, triggering onSessionActive()")
+                onSessionActive()
+            }
             else -> Unit
         }
     }
