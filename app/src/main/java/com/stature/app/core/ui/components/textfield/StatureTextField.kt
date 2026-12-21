@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -18,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,13 +47,17 @@ fun StatureTextField(
     isError: Boolean = false,
     errorMessage: String? = null,
     singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     enabled: Boolean = true,
     readOnly: Boolean = false,
+    textStyle: TextStyle = LocalTextStyle.current,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
+    showErrorIcon: Boolean = true,
 ) {
     Column(modifier = modifier) {
         if (label != null) {
@@ -67,6 +73,7 @@ fun StatureTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
+            textStyle = textStyle,
             placeholder = placeholder?.let {
                 {
                     Text(
@@ -77,6 +84,8 @@ fun StatureTextField(
                 }
             },
             singleLine = singleLine,
+            minLines = minLines,
+            maxLines = maxLines,
             enabled = enabled,
             readOnly = readOnly,
             visualTransformation = visualTransformation,
@@ -95,12 +104,14 @@ fun StatureTextField(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_error),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = ErrorStrong,
-                )
+                if (showErrorIcon) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_error),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = ErrorStrong,
+                    )
+                }
                 Text(
                     text = errorMessage,
                     style = MaterialTheme.typography.labelMedium,

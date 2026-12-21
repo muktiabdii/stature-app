@@ -7,6 +7,9 @@ import com.stature.app.domain.model.Child
  */
 data class ChildDetailUiState(
     val child: Child? = null,
+    val displayDateOfBirth: String = "",
+    val ageText: String? = null,
+    val workRegionText: String = "",
     val isLoading: Boolean = true,
     val isNotFound: Boolean = false,
     val errorMessage: String? = null,
