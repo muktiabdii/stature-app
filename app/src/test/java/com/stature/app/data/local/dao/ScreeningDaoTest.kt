@@ -222,7 +222,7 @@ class ScreeningDaoTest : BaseDaoTest() {
     // -------------------------------------------------------------------------
 
     @Test
-    fun observeAllActiveScreeningsExcludesInactiveChildScreenings() = runTest {
+    fun observeAllActiveScreeningsIncludesBothActiveAndInactiveChildren() = runTest {
         db.administrativeRegionDao().upsertAll(listOf(province, regency, district, village))
         db.localUserDao().upsert(localUser)
         db.childDao().insert(childEntity("child-001", recordStatus = RecordStatus.ACTIVE))
@@ -232,9 +232,7 @@ class ScreeningDaoTest : BaseDaoTest() {
         dao.insert(screeningEntity("screen-002", childId = "child-002"))
 
         val result = dao.observeAllActiveScreenings().first()
-        assertEquals(1, result.size)
-        assertEquals("child-001", result.first().screening.childId)
-        assertEquals("Anak Uji", result.first().childName)
+        assertEquals(2, result.size)
     }
 
     @Test

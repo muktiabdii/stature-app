@@ -146,15 +146,14 @@ interface ScreeningDao {
     suspend fun countByChildId(childId: String): Int
 
     /**
-     * Observasi reaktif semua skrining untuk semua anak ACTIVE.
-     * Query ini menggabungkan children ACTIVE dengan screenings miliknya.
+     * Observasi reaktif semua skrining untuk semua anak (ACTIVE maupun INACTIVE).
+     * Query ini menggabungkan children dengan screenings miliknya untuk mengambil nama anak.
      * Diurutkan berdasarkan screened_at (terbaru pertama).
      */
     @Query(
         """
         SELECT s.*, c.name AS child_name FROM screenings s
         INNER JOIN children c ON s.child_id = c.child_id
-        WHERE c.record_status = 'ACTIVE'
         ORDER BY s.screened_at DESC
         """
     )
