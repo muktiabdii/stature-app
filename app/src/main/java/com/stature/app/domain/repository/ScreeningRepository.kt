@@ -40,7 +40,7 @@ interface ScreeningRepository {
         latitude: Double?,
         longitude: Double?,
         manualRegionCode: String?,
-    )
+    ): Screening
 
     /**
      * Ambil skrining berdasarkan ID, atau null jika tidak ditemukan.

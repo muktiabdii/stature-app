@@ -33,7 +33,7 @@ internal class ScreeningRepositoryImpl(
         latitude: Double?,
         longitude: Double?,
         manualRegionCode: String?,
-    ) {
+    ): Screening {
         val now = java.time.Instant.now().toString()
         val entity = ScreeningEntity(
             screeningId = UUID.randomUUID().toString(),
@@ -55,6 +55,7 @@ internal class ScreeningRepositoryImpl(
             syncedAt = null,
         )
         screeningDao.insert(entity)
+        return entity.toDomain()
     }
 
     override suspend fun getScreeningById(screeningId: String): Screening? {
