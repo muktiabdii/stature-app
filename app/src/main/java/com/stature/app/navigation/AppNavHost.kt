@@ -11,22 +11,18 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.stature.app.feature.auth.LoginScreen
 import com.stature.app.feature.auth.privacy.PrivacyConsentScreen
 import com.stature.app.feature.auth.region.AdministrativeRegionSetupScreen
+import com.stature.app.feature.child.detail.ChildDetailScreen
+import com.stature.app.feature.child.form.ChildFormScreen
+import com.stature.app.feature.child.list.ChildListScreen
 import com.stature.app.feature.home.PlaceholderScreen
 import kotlinx.coroutines.launch
 
 // ── Root NavHost ──────────────────────────────────────────────────────────────
 // AppNavHost adalah satu-satunya titik pendaftaran seluruh destination aplikasi.
-//
-// Android System Splash Screen (via AndroidX SplashScreen API) menahan tampilan native
-// splash di layar selama appEntryViewModel.startupState bernilai Loading.
-// NavHost baru dibuat setelah startupState siap dengan startDestination yang tepat
-// (Auth, PrivacyConsent, RegionSetup, atau Home) sehingga LoginScreen tidak pernah dirender atau di-flash
-// ketika sesi pengguna sudah aktif.
-//
-// NavController tidak diteruskan ke layar — gunakan callback lambda untuk navigasi.
 
 @Composable
 fun AppNavHost(
@@ -38,10 +34,6 @@ fun AppNavHost(
     val startupState by appEntryViewModel.startupState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
 
-    // Tangani tombol Back sistem:
-    // Jika masih ada backstack sebelumnya (layar anak), lakukan popBackStack normal.
-    // Jika berada di root destination (layar awal/utama), panggil onRootBackPressed() untuk
-    // menghentikan Activity dan menghapus task dari memori, sehingga lifecycle di-reset total saat dibuka kembali.
     BackHandler(enabled = true) {
         val canPop = navController.previousBackStackEntry != null
         if (canPop) {
@@ -51,15 +43,11 @@ fun AppNavHost(
         }
     }
 
-    // Dalam kondisi Loading, System Splash Screen (setKeepOnScreenCondition)
-    // menahan layar native di atas Activity Window. NavHost belum dibuat agar LoginScreen
-    // tidak pernah dirender atau di-flash ketika sesi aktif.
     val currentStartupState = startupState
     if (currentStartupState is AppStartupState.Loading) {
         return
     }
 
-    // Tentukan startDestination awal langsung dari hasil startupState
     val initialRoute: Any = when (currentStartupState) {
         is AppStartupState.Unauthenticated -> Auth
         is AppStartupState.RequiresPrivacyConsent -> PrivacyConsent
@@ -124,14 +112,46 @@ fun AppNavHost(
         }
 
         composable<Home> {
-            PlaceholderScreen()
+            PlaceholderScreen(
+                onNavigateToChildList = { navController.navigate(ChildList) },
+            )
         }
 
-        // Destination berikut akan diisi saat fitur masing-masing diimplementasikan.
-        composable<Child> { /* TODO: ChildScreen() */ }
-        composable<Screening> { /* TODO: ScreeningScreen() */ }
-        composable<History> { /* TODO: HistoryScreen() */ }
-        composable<Sync> { /* TODO: SyncScreen() */ }
-        composable<Profile> { /* TODO: ProfileScreen() */ }
+        // Fitur 1: Manajemen Profil Anak routes & integration
+        composable<ChildList> {
+            ChildListScreen(
+                onAddChildClick = { navController.navigate(ChildAdd) },
+                onChildClick = { childId -> navController.navigate(ChildDetail(childId)) },
+            )
+        }
+
+        composable<ChildAdd> {
+            ChildFormScreen(
+                onBackClick = { navController.popBackStack() },
+                onSaveSuccess = { navController.popBackStack() },
+            )
+        }
+
+        composable<ChildDetail> { backStackEntry ->
+            backStackEntry.toRoute<ChildDetail>()
+            ChildDetailScreen(
+                onBackClick = { navController.popBackStack() },
+                onEditClick = { childId -> navController.navigate(ChildEdit(childId)) },
+                onStartScreeningClick = { /* Screening not in scope of Fitur 1 */ },
+            )
+        }
+
+        composable<ChildEdit> { backStackEntry ->
+            backStackEntry.toRoute<ChildEdit>()
+            ChildFormScreen(
+                onBackClick = { navController.popBackStack() },
+                onSaveSuccess = { navController.popBackStack() },
+            )
+        }
+
+        composable<Screening> { /* TODO */ }
+        composable<History> { /* TODO */ }
+        composable<Sync> { /* TODO */ }
+        composable<Profile> { /* TODO */ }
     }
 }

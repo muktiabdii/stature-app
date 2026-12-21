@@ -116,6 +116,17 @@ interface ChildDao {
     fun observeActiveChildren(): Flow<List<ChildEntity>>
 
     /**
+     * Observasi reaktif semua profil (ACTIVE dan INACTIVE), diurutkan berdasarkan nama.
+     */
+    @Query(
+        """
+        SELECT * FROM children
+        ORDER BY name ASC
+        """
+    )
+    fun observeAllChildren(): Flow<List<ChildEntity>>
+
+    /**
      * Ambil semua profil yang menunggu sinkronisasi (PENDING), dibatasi jumlahnya
      * untuk memenuhi batas batch push (maks 50 per permintaan, docs/api-contract.md).
      */

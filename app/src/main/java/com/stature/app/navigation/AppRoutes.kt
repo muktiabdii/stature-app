@@ -8,9 +8,6 @@ import kotlinx.serialization.Serializable
 // Konvensi:
 //   - Destination tanpa argumen → `object`
 //   - Destination dengan argumen → `data class`
-//
-// Tambahkan argumen pada class yang memerlukannya saat fitur diimplementasikan.
-// Jangan mendefinisikan route sebelum ada kebutuhan nyata.
 
 /** Auth flow — login. */
 @Serializable
@@ -28,9 +25,21 @@ object RegionSetup
 @Serializable
 object Home
 
-/** Daftar dan detail profil anak. */
+/** Daftar profil anak. */
 @Serializable
-object Child
+object ChildList
+
+/** Tambah profil anak. */
+@Serializable
+object ChildAdd
+
+/** Detail profil anak berdasarkan childId. */
+@Serializable
+data class ChildDetail(val childId: String)
+
+/** Edit profil anak berdasarkan childId. */
+@Serializable
+data class ChildEdit(val childId: String)
 
 /** Alur skrining antropometri. */
 @Serializable

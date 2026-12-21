@@ -77,6 +77,11 @@ interface ChildRepository {
     fun observeActiveChildren(): Flow<List<Child>>
 
     /**
+     * Observasi reaktif semua profil (ACTIVE dan INACTIVE), diurutkan nama.
+     */
+    fun observeAllChildren(): Flow<List<Child>>
+
+    /**
      * Ambil semua profil yang menunggu sinkronisasi (PENDING).
      * Dibatasi jumlahnya untuk batch push (default 50).
      */

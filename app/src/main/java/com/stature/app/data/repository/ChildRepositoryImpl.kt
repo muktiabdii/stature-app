@@ -89,6 +89,12 @@ internal class ChildRepositoryImpl(
         }
     }
 
+    override fun observeAllChildren(): Flow<List<Child>> {
+        return childDao.observeAllChildren().map { entities ->
+            entities.map { it.toDomain() }
+        }
+    }
+
     override suspend fun getPendingSyncChildren(limit: Int): List<Child> {
         return childDao.getPendingSync(limit).map { it.toDomain() }
     }

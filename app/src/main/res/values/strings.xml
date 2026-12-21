@@ -55,4 +55,34 @@
     <string name="region_setup_error_title">Belum dapat mengunduh data</string>
     <string name="region_setup_error_subtitle">Pengunduhan terhenti sementara. Periksa sambungan data atau Wi-Fi Anda, lalu tekan tombol di bawah untuk melanjutkan.</string>
     <string name="region_setup_button_retry">Coba Lagi</string>
+
+    <!-- Child Management -->
+    <string name="child_list_title">Daftar Profil Anak</string>
+    <string name="child_list_search_hint">Cari nama anak...</string>
+    <string name="child_list_filter_all">Semua</string>
+    <string name="child_list_filter_active">Aktif</string>
+    <string name="child_list_filter_inactive">Nonaktif</string>
+    <string name="child_list_empty_title">Belum ada profil anak</string>
+    <string name="child_list_empty_desc">Tambahkan profil anak pertama Anda untuk mulai melakukan skrining stunting.</string>
+    <string name="child_list_search_empty_title">Anak tidak ditemukan</string>
+    <string name="child_list_search_empty_desc">Tidak ada profil anak yang cocok dengan pencarian Anda.</string>
+    <string name="child_list_add_button">Tambah Profil Anak</string>
+    <string name="child_form_add_title">Tambah Profil Anak</string>
+    <string name="child_form_edit_title">Edit Profil Anak</string>
+    <string name="child_form_name_label">Nama anak</string>
+    <string name="child_form_name_placeholder">Masukkan nama lengkap anak</string>
+    <string name="child_form_dob_label">Tanggal lahir (YYYY-MM-DD)</string>
+    <string name="child_form_dob_placeholder">Contoh: 2023-05-12</string>
+    <string name="child_form_gender_label">Jenis kelamin</string>
+    <string name="child_form_address_label">Alamat</string>
+    <string name="child_form_address_placeholder">Masukkan alamat lengkap</string>
+    <string name="child_form_region_label">Wilayah kerja</string>
+    <string name="child_form_save_button">Simpan</string>
+    <string name="child_form_save_changes_button">Simpan Perubahan</string>
+    <string name="child_detail_title">Detail Profil Anak</string>
+    <string name="child_detail_inactive_banner">Profil anak dinonaktifkan. Data tetap tersimpan tetapi tidak dapat digunakan untuk skrining baru.</string>
+    <string name="child_detail_screening_button">Mulai Skrining</string>
+    <string name="child_detail_screening_disabled">Profil nonaktif tidak dapat digunakan untuk skrining.</string>
+    <string name="child_detail_history_title">Riwayat Skrining</string>
+    <string name="child_detail_no_history">Belum ada riwayat skrining untuk anak ini.</string>
 </resources>

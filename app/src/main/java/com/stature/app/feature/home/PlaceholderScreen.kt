@@ -17,15 +17,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.stature.app.R
+import com.stature.app.core.ui.components.button.StaturePrimaryButton
 import com.stature.app.core.ui.theme.StatureTheme
 import com.stature.app.core.ui.theme.TealGreen
 
-// ── Placeholder screen ────────────────────────────────────────────────────────
-// Screen sementara sebagai start destination untuk memverifikasi navigasi dan
-// Design System. Akan diganti dengan HomeScreen saat fitur diimplementasikan.
-
+/**
+ * Screen sementara sebagai start destination untuk memverifikasi navigasi dan
+ * Design System, serta titik akses utama ke Fitur 1 (Manajemen Profil Anak).
+ */
 @Composable
-fun PlaceholderScreen(modifier: Modifier = Modifier) {
+fun PlaceholderScreen(
+    onNavigateToChildList: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -57,6 +61,11 @@ fun PlaceholderScreen(modifier: Modifier = Modifier) {
                 color = TealGreen,
                 textAlign = TextAlign.Center,
             )
+            Spacer(modifier = Modifier.height(32.dp))
+            StaturePrimaryButton(
+                text = stringResource(R.string.child_list_title),
+                onClick = onNavigateToChildList,
+            )
         }
     }
 }
@@ -65,6 +74,6 @@ fun PlaceholderScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun PlaceholderScreenPreview() {
     StatureTheme {
-        PlaceholderScreen()
+        PlaceholderScreen(onNavigateToChildList = {})
     }
 }
