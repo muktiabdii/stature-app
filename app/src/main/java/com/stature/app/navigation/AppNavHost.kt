@@ -137,7 +137,7 @@ fun AppNavHost(
             ChildDetailScreen(
                 onBackClick = { navController.popBackStack() },
                 onEditClick = { childId -> navController.navigate(ChildEdit(childId)) },
-                onStartScreeningClick = { /* Screening not in scope of Fitur 1 */ },
+                onStartScreeningClick = { childId -> navController.navigate(Screening(childId)) },
             )
         }
 
@@ -149,7 +149,30 @@ fun AppNavHost(
             )
         }
 
-        composable<Screening> { /* TODO */ }
+        composable<Screening> { backStackEntry ->
+            backStackEntry.toRoute<Screening>()
+            com.stature.app.feature.screening.form.ScreeningFormScreen(
+                onBackClick = { navController.popBackStack() },
+                onScreeningSuccess = { screeningId ->
+                    navController.navigate(ScreeningResult(screeningId)) {
+                        popUpTo<Screening> { inclusive = true }
+                    }
+                },
+            )
+        }
+
+        composable<ScreeningResult> { backStackEntry ->
+            backStackEntry.toRoute<ScreeningResult>()
+            com.stature.app.feature.screening.result.ScreeningResultScreen(
+                onBackClick = { navController.popBackStack() },
+                onDoneClick = { navController.popBackStack() },
+                onScreenAgainClick = { childId ->
+                    navController.navigate(Screening(childId)) {
+                        popUpTo<ScreeningResult> { inclusive = true }
+                    }
+                },
+            )
+        }
         composable<History> { /* TODO */ }
         composable<Sync> { /* TODO */ }
         composable<Profile> { /* TODO */ }

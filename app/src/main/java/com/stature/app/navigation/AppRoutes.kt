@@ -41,9 +41,13 @@ data class ChildDetail(val childId: String)
 @Serializable
 data class ChildEdit(val childId: String)
 
-/** Alur skrining antropometri. */
+/** Alur skrining antropometri untuk anak tertentu. */
 @Serializable
-object Screening
+data class Screening(val childId: String)
+
+/** Hasil skrining antropometri berdasarkan screeningId. */
+@Serializable
+data class ScreeningResult(val screeningId: String)
 
 /** Riwayat skrining. */
 @Serializable
