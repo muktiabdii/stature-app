@@ -1,11 +1,11 @@
 package com.stature.app.navigation
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.repository.AdministrativeRegionRepository
+import com.stature.app.domain.repository.LocalUserRepository
 import com.stature.app.domain.usecase.CheckSessionUseCase
 import com.stature.app.domain.usecase.GetPrivacyConsentUseCase
 import com.stature.app.domain.usecase.SyncAdministrativeRegionsUseCase
@@ -15,8 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-private const val TAG = "StatureStartup"
 
 /**
  * ViewModel terpusat untuk mengelola startup flow dan navigation lifecycle awal.
@@ -31,6 +29,7 @@ class AppEntryViewModel @Inject constructor(
     private val getPrivacyConsentUseCase: GetPrivacyConsentUseCase,
     private val syncAdministrativeRegionsUseCase: SyncAdministrativeRegionsUseCase,
     private val administrativeRegionRepository: AdministrativeRegionRepository,
+    private val localUserRepository: LocalUserRepository,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
@@ -46,30 +45,24 @@ class AppEntryViewModel @Inject constructor(
      */
     fun checkStartupState() {
         viewModelScope.launch(dispatchers.io) {
-            val startTime = System.currentTimeMillis()
-            Log.d(TAG, "AppEntryViewModel: starting checkStartupState at $startTime...")
-
             val sessionStatus = checkSessionUseCase()
-            Log.d(TAG, "AppEntryViewModel: sessionStatus=$sessionStatus")
 
             val newState = when (sessionStatus) {
                 is SessionStatus.Active,
                 is SessionStatus.OfflineGracePeriod,
                 -> {
                     val consentAccepted = getPrivacyConsentUseCase()
-                    Log.d(TAG, "AppEntryViewModel: active session, privacyConsentAccepted=$consentAccepted")
                     if (!consentAccepted) {
                         AppStartupState.RequiresPrivacyConsent
                     } else {
-                        // Consent sudah diterima, periksa apakah data wilayah lokal sudah tersimpan
-                        val regionCount = administrativeRegionRepository.countRegions()
-                        Log.d(TAG, "AppEntryViewModel: local region count=$regionCount")
-                        if (regionCount > 0) {
-                            // Data wilayah lokal sudah ada -> siap ke Home, sync wilayah di background jika online
+                        // Consent sudah diterima, periksa apakah data master wilayah lokal sudah tersimpan secara valid
+                        val isRegionReady = isRegionSetupComplete()
+                        if (isRegionReady) {
+                            // Data wilayah master sudah ada & valid -> siap ke Home, sync latar belakang jika online
                             syncAdministrativeRegionsUseCase()
                             AppStartupState.Ready
                         } else {
-                            // Data wilayah lokal belum ada -> perlukan Region Setup Screen
+                            // Data wilayah master belum lengkap/hanya placeholder -> perlukan Region Setup Screen
                             AppStartupState.RequiresRegionSetup
                         }
                     }
@@ -77,12 +70,10 @@ class AppEntryViewModel @Inject constructor(
                 is SessionStatus.Unauthenticated,
                 is SessionStatus.Expired,
                 -> {
-                    Log.d(TAG, "AppEntryViewModel: unauthenticated or expired session")
                     AppStartupState.Unauthenticated
                 }
             }
 
-            Log.d(TAG, "AppEntryViewModel: resolved startupState=$newState after ${System.currentTimeMillis() - startTime}ms")
             _startupState.value = newState
         }
     }
@@ -93,19 +84,43 @@ class AppEntryViewModel @Inject constructor(
      * destination berikutnya (PrivacyConsent, RegionSetup, atau Home).
      */
     suspend fun resolvePostLoginDestination(): PostAuthDestination {
-        Log.d(TAG, "AppEntryViewModel: resolving post-login destination...")
         val consentAccepted = getPrivacyConsentUseCase()
-        Log.d(TAG, "AppEntryViewModel: post-login privacyConsentAccepted=$consentAccepted")
         if (!consentAccepted) {
             return PostAuthDestination.PrivacyConsent
         }
 
-        val regionCount = administrativeRegionRepository.countRegions()
-        return if (regionCount > 0) {
+        val isRegionReady = isRegionSetupComplete()
+        return if (isRegionReady) {
             PostAuthDestination.Home
         } else {
             PostAuthDestination.RegionSetup
         }
+    }
+
+    /**
+     * Memeriksa apakah data master wilayah administratif sudah berhasil diunduh dan tersimpan di Room.
+     * Mengabaikan baris placeholder login tunggal.
+     */
+    private suspend fun isRegionSetupComplete(): Boolean {
+        val regionCount = administrativeRegionRepository.countRegions()
+        if (regionCount <= 1) {
+            // Hanya ada <= 1 baris (misal placeholder login saja), data master wilayah belum diunduh
+            return false
+        }
+        val user = localUserRepository.getLocalUser() ?: return false
+        val workRegionCode = user.workRegionCode
+        val region = administrativeRegionRepository.getRegionByCode(workRegionCode)
+
+        if (region != null && region.regionName.isNotBlank() && region.regionName != workRegionCode) {
+            return true
+        }
+
+        val cleanCode = workRegionCode.replace(".", "")
+        val allRegions = administrativeRegionRepository.getAllRegions()
+        val matched = allRegions.firstOrNull {
+            it.regionCode.replace(".", "") == cleanCode && it.regionName != workRegionCode
+        }
+        return matched != null
     }
 }
 

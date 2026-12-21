@@ -12,7 +12,7 @@ import com.stature.app.domain.repository.LocalUserRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-private const val TAG = "StatureAuthNav"
+private const val TAG = "LocalUserRepository"
 
 /**
  * Implementasi [LocalUserRepository] menggunakan DAO dan mapper.
@@ -30,13 +30,11 @@ internal class LocalUserRepositoryImpl(
         workRegionCode: String,
         lastLoginAt: String,
     ) {
-        Log.d(TAG, "LocalUserRepositoryImpl: upsertLocalUser called for userId=$userId, workRegionCode=$workRegionCode")
         try {
             // Foreign Key constraint: local_user.work_region_code -> administrative_regions.region_code (RESTRICT).
             // Pada login pertama, tabel administrative_regions belum terisi data wilayah penuh (diunduh di Fase 4.4.2).
             // Pastikan baris parent di administrative_regions ada terlebih dahulu agar FK constraint SQLite tidak gagal.
             if (regionDao.getByCode(workRegionCode) == null) {
-                Log.d(TAG, "LocalUserRepositoryImpl: region_code $workRegionCode not found in administrative_regions, inserting region placeholder")
                 regionDao.upsert(
                     AdministrativeRegionEntity(
                         regionCode = workRegionCode,
@@ -45,7 +43,6 @@ internal class LocalUserRepositoryImpl(
                         parentCode = null,
                     ),
                 )
-                Log.d(TAG, "LocalUserRepositoryImpl: region placeholder inserted for $workRegionCode")
             }
 
             val entity = LocalUserEntity(
@@ -54,7 +51,6 @@ internal class LocalUserRepositoryImpl(
                 lastLoginAt = lastLoginAt,
             )
             localUserDao.upsert(entity)
-            Log.d(TAG, "LocalUserRepositoryImpl: local_user upsert successful for $userId")
         } catch (e: Exception) {
             Log.e(TAG, "LocalUserRepositoryImpl: failed to upsert local_user for $userId", e)
             throw e

@@ -11,7 +11,7 @@
     <!-- Theme untuk AndroidX SplashScreen API (minSdk 26+) -->
     <style name="Theme.Stature.Starting" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/stature_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_stature_splash_logo</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/stature_splash_icon</item>
         <item name="postSplashScreenTheme">@style/Theme.Stature</item>
     </style>
 </resources>

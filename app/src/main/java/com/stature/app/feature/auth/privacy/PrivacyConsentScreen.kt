@@ -1,11 +1,8 @@
 package com.stature.app.feature.auth.privacy
 
-import android.util.Log
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,9 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,7 +21,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -35,12 +29,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
-import com.stature.app.core.ui.theme.SoftMint
 import com.stature.app.core.ui.theme.StatureTheme
-import com.stature.app.core.ui.theme.TealGreen
 import com.stature.app.core.ui.theme.TextSecondary
-
-private const val TAG = "StatureAuthNav"
 
 /**
  * Layar Persetujuan Privasi Stature (MOB-12).
@@ -58,7 +48,6 @@ fun PrivacyConsentScreen(
 
     LaunchedEffect(uiState.isConsentSaved) {
         if (uiState.isConsentSaved) {
-            Log.d(TAG, "PrivacyConsentScreen: isConsentSaved is true, triggering onConsentAccepted()")
             onConsentAccepted()
         }
     }
@@ -86,7 +75,7 @@ private fun PrivacyConsentContent(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
         ) {
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(40.dp))
 
             // ── Ilustrasi Privasi ─────────────────────────────────────────────
             Image(
@@ -113,22 +102,25 @@ private fun PrivacyConsentContent(
             Spacer(Modifier.height(28.dp))
 
             // ── 3 Poin Ringkasan Privasi ──────────────────────────────────────
+            // Poin 1: ID Card icon
             PrivacyPointItem(
-                iconRes = R.drawable.ic_badge,
+                iconRes = R.drawable.ic_privacy_id_card,
                 title = stringResource(R.string.privacy_point1_title),
                 description = stringResource(R.string.privacy_point1_desc),
             )
             Spacer(Modifier.height(24.dp))
 
+            // Poin 2: Ruler icon
             PrivacyPointItem(
-                iconRes = R.drawable.ic_dashboard,
+                iconRes = R.drawable.ic_privacy_ruler,
                 title = stringResource(R.string.privacy_point2_title),
                 description = stringResource(R.string.privacy_point2_desc),
             )
             Spacer(Modifier.height(24.dp))
 
+            // Poin 3: Lock icon
             PrivacyPointItem(
-                iconRes = R.drawable.ic_lock,
+                iconRes = R.drawable.ic_privacy_lock,
                 title = stringResource(R.string.privacy_point3_title),
                 description = stringResource(R.string.privacy_point3_desc),
             )
@@ -161,20 +153,11 @@ private fun PrivacyPointItem(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(SoftMint),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = TealGreen,
-            )
-        }
+        Image(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(40.dp),
+        )
         Column(
             modifier = Modifier.weight(1f),
         ) {

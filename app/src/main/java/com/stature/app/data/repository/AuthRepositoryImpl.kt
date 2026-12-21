@@ -14,7 +14,7 @@ import com.stature.app.domain.repository.AuthRepository
 import com.stature.app.domain.repository.LocalUserRepository
 import java.time.Instant
 
-private const val TAG = "StatureAuthNav"
+private const val TAG = "AuthRepository"
 
 /**
  * Implementasi [AuthRepository].
@@ -45,38 +45,30 @@ internal class AuthRepositoryImpl(
         }
 
         if (networkResult is AppResult.Failure) {
-            Log.d(TAG, "AuthRepositoryImpl: login API network call failed: ${networkResult.error}")
             return AppResult.Failure(networkResult.error.toLoginError())
         }
 
         val responseDto = (networkResult as AppResult.Success).value
-        Log.d(TAG, "AuthRepositoryImpl: login API call succeeded")
 
         // 2. Tolak akun yang bukan NAKES.
         val user = responseDto.data.user
         if (user.role != ROLE_NAKES || user.workRegionCode == null) {
-            Log.d(TAG, "AuthRepositoryImpl: user rejected, role=${user.role}, workRegionCode=${user.workRegionCode}")
             return AppResult.Failure(LoginError.AccountNotAllowed)
         }
 
-        Log.d(TAG, "AuthRepositoryImpl: user validation passed, role=NAKES")
         val authResult = responseDto.toAuthResult()
 
         // 3. Simpan token dan expires_at ke secure storage
         return try {
-            Log.d(TAG, "AuthRepositoryImpl: saving token and expiresAt to SecureTokenStorage")
             tokenStorage.saveToken(authResult.accessToken)
             tokenStorage.saveExpiresAt(authResult.expiresAt)
-            Log.d(TAG, "AuthRepositoryImpl: token and expiresAt saved successfully")
 
             // 4. Simpan data pengguna ke Room
-            Log.d(TAG, "AuthRepositoryImpl: starting local_user persistence...")
             localUserRepository.upsertLocalUser(
                 userId = authResult.user.userId,
                 workRegionCode = authResult.user.workRegionCode,
                 lastLoginAt = Instant.now().toString(),
             )
-            Log.d(TAG, "AuthRepositoryImpl: local_user persistence succeeded")
 
             AppResult.Success(authResult)
         } catch (e: Exception) {

@@ -1,6 +1,6 @@
 package com.stature.app.feature.auth
 
-import android.util.Log
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,8 +41,6 @@ import com.stature.app.core.ui.theme.TextSecondary
 import com.stature.app.domain.model.SessionStatus
 import com.stature.app.feature.auth.components.AppLogoHeader
 
-private const val TAG = "StatureAuthNav"
-
 /**
  * Layar login Stature.
  *
@@ -74,7 +72,6 @@ fun LoginScreen(
     // Tangani loginSuccess sebagai one-time event
     LaunchedEffect(uiState.loginSuccess) {
         if (uiState.loginSuccess) {
-            Log.d(TAG, "LoginScreen: loginSuccess is true, triggering onLoginSuccess()")
             onLoginSuccess()
             viewModel.onLoginSuccessConsumed()
         }
@@ -82,12 +79,10 @@ fun LoginScreen(
 
     // Tangani sesi aktif atau grace period
     LaunchedEffect(uiState.sessionCheckResult) {
-        val result = uiState.sessionCheckResult
-        Log.d(TAG, "LoginScreen: sessionCheckResult=$result")
-        when (result) {
+        when (uiState.sessionCheckResult) {
             is SessionStatus.Active,
-            is SessionStatus.OfflineGracePeriod -> {
-                Log.d(TAG, "LoginScreen: active session detected, triggering onSessionActive()")
+            is SessionStatus.OfflineGracePeriod,
+            -> {
                 onSessionActive()
             }
             else -> Unit
@@ -119,14 +114,11 @@ private fun LoginScreenContent(
                 uiState.loginError == LoginErrorMessage.TIMEOUT -> LoginBanner.Offline
         uiState.loginError == LoginErrorMessage.ACCOUNT_NOT_ALLOWED -> LoginBanner.InactiveAccount
         // Jika ada session check result offline saat belum pernah login
-        uiState.sessionCheckResult == SessionStatus.Unauthenticated &&
-                uiState.loginError == LoginErrorMessage.NO_CONNECTIVITY -> LoginBanner.Offline
+        (uiState.sessionCheckResult == SessionStatus.Unauthenticated) &&
+                (uiState.loginError == LoginErrorMessage.NO_CONNECTIVITY) -> LoginBanner.Offline
         else -> null
     }
 
-    // Tombol dinonaktifkan hanya saat loading.
-    // Error konektivitas (NO_CONNECTIVITY, TIMEOUT) tidak mendisable tombol —
-    // pengguna harus bisa retry setelah koneksi kembali tanpa perlu mengubah input.
     val buttonEnabled = !uiState.isLoading
     val passwordError = uiState.loginError == LoginErrorMessage.INVALID_CREDENTIALS
 
@@ -134,109 +126,116 @@ private fun LoginScreenContent(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
                 .padding(horizontal = 24.dp),
         ) {
-            Spacer(Modifier.height(24.dp))
+            // Form Utama: Scrollable & merespons keyboard via imePadding()
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding(),
+            ) {
+                Spacer(Modifier.height(50.dp))
 
-            // ── Header: logo + nama app ───────────────────────────────────────
-            AppLogoHeader()
+                // ── Header: logo + nama app ───────────────────────────────────────
+                AppLogoHeader()
 
-            Spacer(Modifier.height(24.dp))
+                Spacer(Modifier.height(24.dp))
 
-            // ── Banner kondisional ────────────────────────────────────────────
-            if (banner != null) {
-                StatureBanner(
-                    message = stringResource(
-                        when (banner) {
-                            LoginBanner.Offline -> R.string.login_banner_offline
-                            LoginBanner.InactiveAccount -> R.string.login_banner_inactive_account
-                        }
-                    ),
-                    type = when (banner) {
-                        LoginBanner.Offline -> StatureBannerType.Info
-                        LoginBanner.InactiveAccount -> StatureBannerType.Error
-                    },
+                // ── Banner kondisional ────────────────────────────────────────────
+                if (banner != null) {
+                    StatureBanner(
+                        message = stringResource(
+                            when (banner) {
+                                LoginBanner.Offline -> R.string.login_banner_offline
+                                LoginBanner.InactiveAccount -> R.string.login_banner_inactive_account
+                            }
+                        ),
+                        type = when (banner) {
+                            LoginBanner.Offline -> StatureBannerType.Info
+                            LoginBanner.InactiveAccount -> StatureBannerType.Error
+                        },
+                    )
+                    Spacer(Modifier.height(20.dp))
+                }
+
+                // ── Judul ─────────────────────────────────────────────────────────
+                Text(
+                    text = stringResource(R.string.login_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
-                Spacer(Modifier.height(20.dp))
-            }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.login_subtitle),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary,
+                )
 
-            // ── Judul ─────────────────────────────────────────────────────────
-            Text(
-                text = stringResource(R.string.login_title),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.login_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-            )
+                Spacer(Modifier.height(28.dp))
 
-            Spacer(Modifier.height(28.dp))
+                // ── Field Email ───────────────────────────────────────────────────
+                StatureTextField(
+                    value = uiState.email,
+                    onValueChange = onEmailChange,
+                    label = stringResource(R.string.login_label_email),
+                    placeholder = stringResource(R.string.login_placeholder_email),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                    ),
+                )
 
-            // ── Field Email ───────────────────────────────────────────────────
-            StatureTextField(
-                value = uiState.email,
-                onValueChange = onEmailChange,
-                label = stringResource(R.string.login_label_email),
-                placeholder = stringResource(R.string.login_placeholder_email),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Next,
-                ),
-                keyboardActions = KeyboardActions(
-                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
-                ),
-            )
+                Spacer(Modifier.height(16.dp))
 
-            Spacer(Modifier.height(16.dp))
+                // ── Field Kata sandi ──────────────────────────────────────────────
+                StaturePasswordField(
+                    value = uiState.password,
+                    onValueChange = onPasswordChange,
+                    label = stringResource(R.string.login_label_password),
+                    placeholder = stringResource(R.string.login_placeholder_password),
+                    isError = passwordError,
+                    errorMessage = if (passwordError) {
+                        stringResource(R.string.login_error_invalid_credentials)
+                    } else null,
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            onLoginClick()
+                        },
+                    ),
+                )
 
-            // ── Field Kata sandi ──────────────────────────────────────────────
-            StaturePasswordField(
-                value = uiState.password,
-                onValueChange = onPasswordChange,
-                label = stringResource(R.string.login_label_password),
-                placeholder = stringResource(R.string.login_placeholder_password),
-                isError = passwordError,
-                errorMessage = if (passwordError) {
-                    stringResource(R.string.login_error_invalid_credentials)
-                } else null,
-                keyboardActions = KeyboardActions(
-                    onDone = {
+                Spacer(Modifier.height(24.dp))
+
+                // ── Tombol Masuk ──────────────────────────────────────────────────
+                StaturePrimaryButton(
+                    text = stringResource(R.string.login_button),
+                    onClick = {
                         focusManager.clearFocus()
                         onLoginClick()
                     },
-                ),
-            )
+                    enabled = buttonEnabled,
+                    isLoading = uiState.isLoading,
+                    loadingText = stringResource(R.string.login_button_loading),
+                )
 
-            Spacer(Modifier.height(24.dp))
+                // Memberi ruang ekstra di bagian bawah scroll form agar tidak tertutup footer saat tidak ada keyboard
+                Spacer(Modifier.height(100.dp))
+            }
 
-            // ── Tombol Masuk ──────────────────────────────────────────────────
-            StaturePrimaryButton(
-                text = stringResource(R.string.login_button),
-                onClick = {
-                    focusManager.clearFocus()
-                    onLoginClick()
-                },
-                enabled = buttonEnabled,
-                isLoading = uiState.isLoading,
-                loadingText = stringResource(R.string.login_button_loading),
-            )
-
-            // ── Footer ────────────────────────────────────────────────────────
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.height(24.dp))
-
+            // ── Footer "Belum punya akun": Tetap menempel di bawah layar (diluar imePadding) ──
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 32.dp),
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(

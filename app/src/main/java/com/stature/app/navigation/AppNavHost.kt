@@ -1,6 +1,6 @@
 package com.stature.app.navigation
 
-import android.util.Log
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -16,8 +16,6 @@ import com.stature.app.feature.auth.privacy.PrivacyConsentScreen
 import com.stature.app.feature.auth.region.AdministrativeRegionSetupScreen
 import com.stature.app.feature.home.PlaceholderScreen
 import kotlinx.coroutines.launch
-
-private const val TAG = "StatureStartup"
 
 // ── Root NavHost ──────────────────────────────────────────────────────────────
 // AppNavHost adalah satu-satunya titik pendaftaran seluruh destination aplikasi.
@@ -35,9 +33,23 @@ fun AppNavHost(
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
     appEntryViewModel: AppEntryViewModel = hiltViewModel(),
+    onRootBackPressed: () -> Unit = {},
 ) {
     val startupState by appEntryViewModel.startupState.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
+
+    // Tangani tombol Back sistem:
+    // Jika masih ada backstack sebelumnya (layar anak), lakukan popBackStack normal.
+    // Jika berada di root destination (layar awal/utama), panggil onRootBackPressed() untuk
+    // menghentikan Activity dan menghapus task dari memori, sehingga lifecycle di-reset total saat dibuka kembali.
+    BackHandler(enabled = true) {
+        val canPop = navController.previousBackStackEntry != null
+        if (canPop) {
+            navController.popBackStack()
+        } else {
+            onRootBackPressed()
+        }
+    }
 
     // Dalam kondisi Loading, System Splash Screen (setKeepOnScreenCondition)
     // menahan layar native di atas Activity Window. NavHost belum dibuat agar LoginScreen
@@ -56,28 +68,21 @@ fun AppNavHost(
         else -> Auth
     }
 
-    Log.d(TAG, "AppNavHost: Creating NavHost with startDestination=$initialRoute")
-
     val handleLoginSuccess: () -> Unit = {
-        Log.d(TAG, "AppNavHost: handleLoginSuccess invoked")
         coroutineScope.launch {
             val destination = appEntryViewModel.resolvePostLoginDestination()
-            Log.d(TAG, "AppNavHost: post-login destination resolved to $destination")
             when (destination) {
                 PostAuthDestination.PrivacyConsent -> {
-                    Log.d(TAG, "AppNavHost: navigating from Auth to PrivacyConsent")
                     navController.navigate(PrivacyConsent) {
                         popUpTo(Auth) { inclusive = true }
                     }
                 }
                 PostAuthDestination.RegionSetup -> {
-                    Log.d(TAG, "AppNavHost: navigating from Auth to RegionSetup")
                     navController.navigate(RegionSetup) {
                         popUpTo(Auth) { inclusive = true }
                     }
                 }
                 PostAuthDestination.Home -> {
-                    Log.d(TAG, "AppNavHost: navigating from Auth to Home")
                     navController.navigate(Home) {
                         popUpTo(Auth) { inclusive = true }
                     }
@@ -101,7 +106,6 @@ fun AppNavHost(
         composable<PrivacyConsent> {
             PrivacyConsentScreen(
                 onConsentAccepted = {
-                    Log.d(TAG, "AppNavHost: onConsentAccepted, navigating to RegionSetup")
                     navController.navigate(RegionSetup) {
                         popUpTo(PrivacyConsent) { inclusive = true }
                     }
@@ -112,7 +116,6 @@ fun AppNavHost(
         composable<RegionSetup> {
             AdministrativeRegionSetupScreen(
                 onStartClick = {
-                    Log.d(TAG, "AppNavHost: RegionSetup onStartClick, navigating to Home")
                     navController.navigate(Home) {
                         popUpTo(RegionSetup) { inclusive = true }
                     }

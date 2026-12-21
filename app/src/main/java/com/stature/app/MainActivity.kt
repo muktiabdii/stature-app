@@ -33,6 +33,12 @@ class MainActivity : ComponentActivity() {
                 AppNavHost(
                     modifier = Modifier.fillMaxSize(),
                     appEntryViewModel = appEntryViewModel,
+                    onRootBackPressed = {
+                        // Menghentikan Activity secara total dan menghapus task dari memori saat pengguna
+                        // menekan tombol Back di layar utama (berbeda dengan tombol Home), sehingga seluruh
+                        // lifecycle, ViewModel, dan state memori di-reset total saat aplikasi dibuka kembali.
+                        finishAndRemoveTask()
+                    },
                 )
             }
         }

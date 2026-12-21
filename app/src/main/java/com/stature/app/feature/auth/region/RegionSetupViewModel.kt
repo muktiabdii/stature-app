@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-private const val TAG = "StatureRegionSetup"
+private const val TAG = "RegionSetupVM"
 
 /**
  * ViewModel untuk mengelola alur penyiapan data wilayah administratif (Fase 4.4.2).
@@ -42,90 +42,80 @@ class RegionSetupViewModel @Inject constructor(
     fun startRegionDownload() {
         // Cegah request download ganda jika coroutine pengunduhan masih aktif
         if (downloadJob?.isActive == true) {
-            Log.d(TAG, "RegionSetupViewModel: downloadJob is active, ignoring duplicate request")
             return
         }
 
         downloadJob = viewModelScope.launch {
-            lastDownloadStartTime = System.currentTimeMillis()
-            _uiState.update { it.copy(status = RegionSetupStatus.Loading, progress = 0.0f) }
-            Log.d(TAG, "RegionSetupViewModel: starting region download at $lastDownloadStartTime...")
+            try {
+                lastDownloadStartTime = System.currentTimeMillis()
+                _uiState.update { it.copy(status = RegionSetupStatus.Loading, progress = 0.0f) }
 
-            // Coroutine terpisah untuk menganimasikan progres 0% -> 90% secara halus selama 5 detik minimal loading
-            val progressJob = launch {
-                val totalSteps = 50
-                val targetProgress = 0.90f
-                val stepDelay = MIN_LOADING_DURATION_MS / totalSteps // ~100ms per step
-                val progressStep = targetProgress / totalSteps
+                // Coroutine terpisah untuk menganimasikan progres 0% -> 90% secara halus selama 5 detik minimal loading
+                val progressJob = launch {
+                    val totalSteps = 50
+                    val targetProgress = 0.90f
+                    val stepDelay = MIN_LOADING_DURATION_MS / totalSteps // ~100ms per step
+                    val progressStep = targetProgress / totalSteps
 
-                for (i in 1..totalSteps) {
-                    delay(stepDelay)
-                    _uiState.update { currentState ->
-                        if (currentState.status is RegionSetupStatus.Loading) {
-                            currentState.copy(progress = (i * progressStep).coerceAtMost(targetProgress))
+                    for (i in 1..totalSteps) {
+                        delay(stepDelay)
+                        _uiState.update { currentState ->
+                            if (currentState.status is RegionSetupStatus.Loading) {
+                                currentState.copy(progress = (i * progressStep).coerceAtMost(targetProgress))
+                            } else {
+                                currentState
+                            }
+                        }
+                    }
+                }
+
+                val result = syncAdministrativeRegionsUseCase()
+
+                val elapsedTime = System.currentTimeMillis() - lastDownloadStartTime
+                val remainingDelay = MIN_LOADING_DURATION_MS - elapsedTime
+                if (remainingDelay > 0) {
+                    delay(remainingDelay)
+                }
+
+                // Tunggu animasi progres mencapai 90%
+                progressJob.join()
+
+                val roomCount = administrativeRegionRepository.countRegions()
+
+                when (result) {
+                    is AppResult.Success -> {
+                        val activeRegionName = resolveActiveRegionName()
+                        if (activeRegionName != null) {
+                            _uiState.update { it.copy(progress = 1.0f) }
+                            delay(400) // Animasi halus ke 100% sebelum menampilkan Success state
+                            _uiState.update {
+                                it.copy(status = RegionSetupStatus.Success(activeRegionName = activeRegionName))
+                            }
                         } else {
-                            currentState
+                            _uiState.update {
+                                it.copy(status = RegionSetupStatus.Error(errorMessage = null))
+                            }
+                        }
+                    }
+                    is AppResult.Failure -> {
+                        val activeRegionName = resolveActiveRegionName()
+                        if (roomCount > 0 && activeRegionName != null) {
+                            _uiState.update { it.copy(progress = 1.0f) }
+                            delay(400)
+                            _uiState.update {
+                                it.copy(status = RegionSetupStatus.Success(activeRegionName = activeRegionName))
+                            }
+                        } else {
+                            _uiState.update {
+                                it.copy(status = RegionSetupStatus.Error(errorMessage = null))
+                            }
                         }
                     }
                 }
-            }
-
-            val result = syncAdministrativeRegionsUseCase()
-
-            val elapsedTime = System.currentTimeMillis() - lastDownloadStartTime
-            val remainingDelay = MIN_LOADING_DURATION_MS - elapsedTime
-            if (remainingDelay > 0) {
-                Log.d(TAG, "RegionSetupViewModel: download took ${elapsedTime}ms, waiting remaining ${remainingDelay}ms for 5s min loading")
-                delay(remainingDelay)
-            }
-
-            // Tunggu animasi progres mencapai 90%
-            progressJob.join()
-
-            val roomCount = administrativeRegionRepository.countRegions()
-            val user = localUserRepository.getLocalUser()
-            val workRegionCode = user?.workRegionCode
-            val regionEntity = workRegionCode?.let { administrativeRegionRepository.getRegionByCode(it) }
-
-            Log.d(TAG, "StatureRegionSetup [DIAGNOSTIC]: syncResult=${result is AppResult.Success}")
-            Log.d(TAG, "StatureRegionSetup [DIAGNOSTIC]: total Room regionCount=$roomCount")
-            Log.d(TAG, "StatureRegionSetup [DIAGNOSTIC]: localUser workRegionCode=$workRegionCode")
-            Log.d(TAG, "StatureRegionSetup [DIAGNOSTIC]: regionEntity found in Room=${regionEntity != null}")
-            Log.d(TAG, "StatureRegionSetup [DIAGNOSTIC]: regionEntity regionCode=${regionEntity?.regionCode}, regionName=${regionEntity?.regionName}")
-
-            when (result) {
-                is AppResult.Success -> {
-                    val activeRegionName = resolveActiveRegionName()
-                    if (activeRegionName != null) {
-                        Log.d(TAG, "StatureRegionSetup [SUCCESS]: region setup completed with name='$activeRegionName'")
-                        _uiState.update { it.copy(progress = 1.0f) }
-                        delay(400) // Animasi halus ke 100% sebelum menampilkan Success state
-                        _uiState.update {
-                            it.copy(status = RegionSetupStatus.Success(activeRegionName = activeRegionName))
-                        }
-                    } else {
-                        Log.e(TAG, "StatureRegionSetup [ERROR_REASON]: Sync API returned Success, but active region name for code '$workRegionCode' could not be resolved from Room (regionEntity=$regionEntity)")
-                        _uiState.update {
-                            it.copy(status = RegionSetupStatus.Error(errorMessage = null))
-                        }
-                    }
-                }
-                is AppResult.Failure -> {
-                    Log.w(TAG, "StatureRegionSetup [FAILURE]: region sync failed with ${result.error}")
-                    val activeRegionName = resolveActiveRegionName()
-                    if (roomCount > 0 && activeRegionName != null) {
-                        Log.d(TAG, "StatureRegionSetup [SUCCESS_OFFLINE]: Sync API failed, but local region data exists ($roomCount regions) and regionName='$activeRegionName' resolved")
-                        _uiState.update { it.copy(progress = 1.0f) }
-                        delay(400)
-                        _uiState.update {
-                            it.copy(status = RegionSetupStatus.Success(activeRegionName = activeRegionName))
-                        }
-                    } else {
-                        Log.e(TAG, "StatureRegionSetup [ERROR_REASON]: Sync API failed (${result.error}) and no valid local region name could be resolved for '$workRegionCode' (roomCount=$roomCount)")
-                        _uiState.update {
-                            it.copy(status = RegionSetupStatus.Error(errorMessage = null))
-                        }
-                    }
+            } catch (e: Exception) {
+                Log.e(TAG, "RegionSetupViewModel: exception in startRegionDownload()", e)
+                _uiState.update {
+                    it.copy(status = RegionSetupStatus.Error(errorMessage = e.localizedMessage))
                 }
             }
         }
@@ -150,8 +140,6 @@ class RegionSetupViewModel @Inject constructor(
                 region = matchedRegion
             }
         }
-
-        Log.d(TAG, "RegionSetupViewModel: resolveActiveRegionName for code '$workRegionCode', resolved region=$region")
 
         if (region != null && region.regionName.isNotBlank() && region.regionName != workRegionCode) {
             return region.regionName

@@ -16,7 +16,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import javax.inject.Inject
 
-private const val TAG = "StatureRegionSync"
+private const val TAG = "SyncAdminRegions"
 private const val KEY_ADMINISTRATIVE_REGIONS = "ADMINISTRATIVE_REGIONS"
 
 /**
@@ -32,12 +32,8 @@ class SyncAdministrativeRegionsUseCase @Inject constructor(
     private val dispatchers: CoroutineDispatchers,
 ) {
     suspend operator fun invoke(): AppResult<Unit, NetworkError> = withContext(dispatchers.io) {
-        Log.d(TAG, "SyncAdministrativeRegionsUseCase: starting region sync...")
-
         val currentSyncState = syncStateDao.getByKey(KEY_ADMINISTRATIVE_REGIONS)
         val localVersion = currentSyncState?.pullCursor
-
-        Log.d(TAG, "SyncAdministrativeRegionsUseCase: local region version=$localVersion")
 
         val networkResult = NetworkErrorMapper.safeCall {
             regionApiService.getRegions(version = localVersion)
@@ -46,7 +42,6 @@ class SyncAdministrativeRegionsUseCase @Inject constructor(
         when (networkResult) {
             is AppResult.Failure -> {
                 Log.w(TAG, "SyncAdministrativeRegionsUseCase: region download failed: ${networkResult.error}")
-                // Jika jaringan/server gagal, pertahankan data lokal yang ada dan kembalikan Failure secara aman
                 AppResult.Failure(networkResult.error)
             }
             is AppResult.Success -> {
@@ -55,65 +50,61 @@ class SyncAdministrativeRegionsUseCase @Inject constructor(
                 val newVersion = response.data.version
                 val regionDtos = response.data.regions
 
-                Log.d(TAG, "StatureRegionSync [DIAGNOSTIC]: API response upToDate=$isUpToDate, version=$newVersion, regionDtos count=${regionDtos?.size}")
-
                 if (!isUpToDate && !regionDtos.isNullOrEmpty()) {
-                    Log.d(TAG, "SyncAdministrativeRegionsUseCase: received ${regionDtos.size} regions, version=$newVersion")
+                    try {
+                        // 1. Peta dari UUID (id) ke regionCode administratif
+                        val idToCodeMap = regionDtos
+                            .filter { !it.id.isNullOrBlank() }
+                            .associate { it.id!! to it.regionCode }
 
-                    // 1. Peta dari UUID (id) ke regionCode administratif
-                    val idToCodeMap = regionDtos
-                        .filter { !it.id.isNullOrBlank() }
-                        .associate { it.id!! to it.regionCode }
+                        // 2. Urutkan berdasarkan hierarki (PROVINCE -> REGENCY -> DISTRICT -> VILLAGE)
+                        // agar parent disisipkan sebelum child untuk menjaga FK constraint
+                        val sortedDtos = sortRegionsHierarchically(regionDtos)
 
-                    // Sampel 3 wilayah pertama untuk diagnostik
-                    regionDtos.take(3).forEach { dto ->
-                        Log.d(TAG, "StatureRegionSync [SAMPLE]: id=${dto.id}, code=${dto.regionCode}, name=${dto.regionName}, level=${dto.regionLevel}, parentId=${dto.parentId}")
-                    }
+                        // 3. Petakan DTO ke Room Entity dengan resolusi parentId (UUID) -> parentCode (administrative regionCode)
+                        val entities = sortedDtos.map { dto ->
+                            val resolvedParentCode = if (!dto.parentId.isNullOrBlank()) {
+                                idToCodeMap[dto.parentId] ?: deriveParentCodeFallback(dto.regionCode, dto.regionLevel)
+                            } else null
 
-                    // 2. Urutkan berdasarkan hierarki (PROVINCE -> REGENCY -> DISTRICT -> VILLAGE)
-                    // agar parent disisipkan sebelum child untuk menjaga FK constraint
-                    val sortedDtos = sortRegionsHierarchically(regionDtos)
+                            AdministrativeRegionEntity(
+                                regionCode = dto.regionCode,
+                                regionName = dto.regionName,
+                                regionLevel = parseRegionLevel(dto.regionLevel),
+                                parentCode = resolvedParentCode,
+                            )
+                        }
 
-                    // 3. Petakan DTO ke Room Entity dengan resolusi parentId (UUID) -> parentCode (administrative regionCode)
-                    val entities = sortedDtos.map { dto ->
-                        val resolvedParentCode = if (!dto.parentId.isNullOrBlank()) {
-                            idToCodeMap[dto.parentId] ?: deriveParentCodeFallback(dto.regionCode, dto.regionLevel)
-                        } else null
+                        regionDao.upsertAll(entities)
 
-                        AdministrativeRegionEntity(
-                            regionCode = dto.regionCode,
-                            regionName = dto.regionName,
-                            regionLevel = parseRegionLevel(dto.regionLevel),
-                            parentCode = resolvedParentCode,
+                        val now = Instant.now().toString()
+                        syncStateDao.upsert(
+                            SyncStateEntity(
+                                syncKey = KEY_ADMINISTRATIVE_REGIONS,
+                                pullCursor = newVersion,
+                                lastSuccessfulSyncAt = now,
+                            ),
                         )
+                        AppResult.Success(Unit)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "SyncAdministrativeRegionsUseCase: exception during region sync", e)
+                        AppResult.Failure(NetworkError.Unknown(e))
                     }
-
-                    regionDao.upsertAll(entities)
-                    val countAfterUpsert = regionDao.count()
-                    Log.d(TAG, "StatureRegionSync [DIAGNOSTIC]: successfully upserted ${entities.size} entities. Room total region count is now $countAfterUpsert")
-
-                    val now = Instant.now().toString()
-                    syncStateDao.upsert(
-                        SyncStateEntity(
-                            syncKey = KEY_ADMINISTRATIVE_REGIONS,
-                            pullCursor = newVersion,
-                            lastSuccessfulSyncAt = now,
-                        ),
-                    )
-                    Log.d(TAG, "SyncAdministrativeRegionsUseCase: updated sync_state with version=$newVersion")
                 } else {
-                    Log.d(TAG, "SyncAdministrativeRegionsUseCase: upToDate=true or regions is null/empty. Local version $localVersion is up-to-date")
                     val now = Instant.now().toString()
-                    syncStateDao.upsert(
-                        SyncStateEntity(
-                            syncKey = KEY_ADMINISTRATIVE_REGIONS,
-                            pullCursor = localVersion ?: newVersion,
-                            lastSuccessfulSyncAt = now,
-                        ),
-                    )
+                    try {
+                        syncStateDao.upsert(
+                            SyncStateEntity(
+                                syncKey = KEY_ADMINISTRATIVE_REGIONS,
+                                pullCursor = localVersion ?: newVersion,
+                                lastSuccessfulSyncAt = now,
+                            ),
+                        )
+                    } catch (e: Exception) {
+                        Log.e(TAG, "SyncAdministrativeRegionsUseCase: error updating sync_state", e)
+                    }
+                    AppResult.Success(Unit)
                 }
-
-                AppResult.Success(Unit)
             }
         }
     }

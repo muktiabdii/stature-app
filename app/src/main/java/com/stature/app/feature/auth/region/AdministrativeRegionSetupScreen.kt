@@ -4,7 +4,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,11 +41,8 @@ import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
 import com.stature.app.core.ui.theme.DeepTeal
-import com.stature.app.core.ui.theme.ErrorContainer
-import com.stature.app.core.ui.theme.ErrorStrong
 import com.stature.app.core.ui.theme.SoftMint
 import com.stature.app.core.ui.theme.StatureTheme
-import com.stature.app.core.ui.theme.SuccessContainer
 import com.stature.app.core.ui.theme.TealGreen
 import com.stature.app.core.ui.theme.TextSecondary
 
@@ -86,234 +81,215 @@ private fun AdministrativeRegionSetupContent(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when (val status = uiState.status) {
                 is RegionSetupStatus.Loading -> {
-                    Spacer(Modifier.height(48.dp))
-
-                    // ── Ilustrasi Download Wilayah ──────────────────────────────
-                    Image(
-                        painter = painterResource(R.drawable.ic_ilustrasi_download_wilayah),
-                        contentDescription = null,
-                        modifier = Modifier.size(width = 160.dp, height = 120.dp),
-                    )
-
-                    Spacer(Modifier.height(32.dp))
-
-                    // ── Judul & Subtitle ────────────────────────────────────────
-                    Text(
-                        text = stringResource(R.string.region_setup_loading_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.region_setup_loading_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                        textAlign = TextAlign.Center,
-                    )
-
-                    Spacer(Modifier.height(32.dp))
-
-                    // ── Progress Bar Determinate 0% - 100% ────────────────────
-                    val animatedProgress by animateFloatAsState(
-                        targetValue = uiState.progress,
-                        animationSpec = tween(durationMillis = 200, easing = LinearEasing),
-                        label = "RegionSetupProgress",
-                    )
-
-                    LinearProgressIndicator(
-                        progress = { animatedProgress },
+                    // Loading State: Seluruh konten terpusat persis di tengah viewport
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(MaterialTheme.shapes.small),
-                        color = DeepTeal,
-                        trackColor = SoftMint,
-                        strokeCap = StrokeCap.Round,
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    val percentageText = (animatedProgress * 100).toInt().coerceIn(0, 100)
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .align(Alignment.Center)
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_info),
+                        Image(
+                            painter = painterResource(R.drawable.ic_ilustrasi_download_wilayah),
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = TealGreen,
+                            modifier = Modifier.size(width = 160.dp, height = 120.dp),
                         )
+
+                        Spacer(Modifier.height(28.dp))
+
                         Text(
-                            text = stringResource(R.string.region_setup_loading_progress) + " $percentageText%",
+                            text = stringResource(R.string.region_setup_loading_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.region_setup_loading_subtitle),
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary,
+                            textAlign = TextAlign.Center,
                         )
-                    }
 
-                    Spacer(Modifier.height(48.dp))
+                        Spacer(Modifier.height(28.dp))
+
+                        val animatedProgress by animateFloatAsState(
+                            targetValue = uiState.progress,
+                            animationSpec = tween(durationMillis = 200, easing = LinearEasing),
+                            label = "RegionSetupProgress",
+                        )
+
+                        LinearProgressIndicator(
+                            progress = { animatedProgress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(MaterialTheme.shapes.small),
+                            color = DeepTeal,
+                            trackColor = SoftMint,
+                            strokeCap = StrokeCap.Round,
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        val percentageText = (animatedProgress * 100).toInt().coerceIn(0, 100)
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_info),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = TealGreen,
+                            )
+                            Text(
+                                text = stringResource(R.string.region_setup_loading_progress) + " $percentageText%",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
                 }
 
                 is RegionSetupStatus.Success -> {
-                    Spacer(Modifier.height(48.dp))
-
-                    // ── Badge Ikon Keberhasilan ───────────────────────────────
-                    Box(
+                    // Success State: Konten utama di atas, tombol Mulai menempel di bawah
+                    Column(
                         modifier = Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(SuccessContainer),
-                        contentAlignment = Alignment.Center,
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_check_circle),
+                        Spacer(Modifier.height(48.dp))
+
+                        Image(
+                            painter = painterResource(R.drawable.ic_ilustrasi_siap_digunakan),
                             contentDescription = null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(80.dp),
                         )
-                    }
 
-                    Spacer(Modifier.height(24.dp))
+                        Spacer(Modifier.height(24.dp))
 
-                    // ── Judul & Subtitle ────────────────────────────────────────
-                    Text(
-                        text = stringResource(R.string.region_setup_success_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.region_setup_success_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                        textAlign = TextAlign.Center,
-                    )
+                        Text(
+                            text = stringResource(R.string.region_setup_success_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.region_setup_success_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center,
+                        )
 
-                    Spacer(Modifier.height(32.dp))
+                        Spacer(Modifier.height(32.dp))
 
-                    // ── Kartu Wilayah Kerja Aktif ───────────────────────────────
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                        ),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(SoftMint),
-                                contentAlignment = Alignment.Center,
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_location_pin),
+                                Image(
+                                    painter = painterResource(R.drawable.ic_icon_location_administrative),
                                     contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = TealGreen,
+                                    modifier = Modifier.size(36.dp),
                                 )
-                            }
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.region_setup_active_region_label),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = TextSecondary,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = status.activeRegionName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.region_setup_active_region_label),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = TextSecondary,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = status.activeRegionName,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                         }
+
+                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(32.dp))
+
+                        StaturePrimaryButton(
+                            text = stringResource(R.string.region_setup_button_start),
+                            onClick = onStartClick,
+                        )
+
+                        Spacer(Modifier.height(24.dp))
                     }
-
-                    Spacer(Modifier.weight(1f))
-                    Spacer(Modifier.height(32.dp))
-
-                    // ── Tombol Mulai ──────────────────────────────────────────
-                    StaturePrimaryButton(
-                        text = stringResource(R.string.region_setup_button_start),
-                        onClick = onStartClick,
-                    )
-
-                    Spacer(Modifier.height(24.dp))
                 }
 
                 is RegionSetupStatus.Error -> {
-                    Spacer(Modifier.height(16.dp))
-
-                    // ── Banner Error Atas ─────────────────────────────────────
-                    StatureBanner(
-                        message = stringResource(R.string.region_setup_error_banner_title) + "\n" +
-                                stringResource(R.string.region_setup_error_banner_desc),
-                        type = StatureBannerType.Error,
-                    )
-
-                    Spacer(Modifier.height(48.dp))
-
-                    // ── Badge Ikon Wifi Off / Error ──────────────────────────
-                    Box(
+                    // Error State: Banner dan konten utama di atas, tombol Coba Lagi menempel di bawah
+                    Column(
                         modifier = Modifier
-                            .size(72.dp)
-                            .clip(CircleShape)
-                            .background(ErrorContainer),
-                        contentAlignment = Alignment.Center,
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_wifi_off),
-                            contentDescription = null,
-                            modifier = Modifier.size(36.dp),
-                            tint = ErrorStrong,
+                        Spacer(Modifier.height(45.dp))
+
+                        StatureBanner(
+                            message = stringResource(R.string.region_setup_error_banner_title) + "\n" +
+                                    stringResource(R.string.region_setup_error_banner_desc),
+                            type = StatureBannerType.Error,
                         )
+
+                        Spacer(Modifier.height(36.dp))
+
+                        Image(
+                            painter = painterResource(R.drawable.ic_ilustrasi_belum_siap_digunakan),
+                            contentDescription = null,
+                            modifier = Modifier.size(80.dp),
+                        )
+
+                        Spacer(Modifier.height(20.dp))
+
+                        Text(
+                            text = stringResource(R.string.region_setup_error_title),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.region_setup_error_subtitle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+
+                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(32.dp))
+
+                        StaturePrimaryButton(
+                            text = stringResource(R.string.region_setup_button_retry),
+                            onClick = onRetryClick,
+                        )
+
+                        Spacer(Modifier.height(24.dp))
                     }
-
-                    Spacer(Modifier.height(24.dp))
-
-                    // ── Judul & Subtitle ────────────────────────────────────────
-                    Text(
-                        text = stringResource(R.string.region_setup_error_title),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = stringResource(R.string.region_setup_error_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                        textAlign = TextAlign.Center,
-                    )
-
-                    Spacer(Modifier.weight(1f))
-                    Spacer(Modifier.height(32.dp))
-
-                    // ── Tombol Coba Lagi ──────────────────────────────────────
-                    StaturePrimaryButton(
-                        text = stringResource(R.string.region_setup_button_retry),
-                        onClick = onRetryClick,
-                    )
-
-                    Spacer(Modifier.height(24.dp))
                 }
             }
         }
