@@ -49,6 +49,10 @@ data class Screening(val childId: String)
 @Serializable
 data class ScreeningResult(val screeningId: String)
 
+/** Detail riwayat skrining antropometri berdasarkan screeningId. */
+@Serializable
+data class ScreeningDetail(val screeningId: String)
+
 /** Riwayat skrining. */
 @Serializable
 object History

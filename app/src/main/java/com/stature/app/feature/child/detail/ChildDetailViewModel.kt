@@ -7,6 +7,7 @@ import com.stature.app.core.common.clock.AppClock
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.usecase.GetChildDetailUseCase
+import com.stature.app.domain.usecase.GetChildScreeningsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,11 +22,12 @@ import java.util.Locale
 import javax.inject.Inject
 
 /**
- * ViewModel untuk mengelola layar detail profil anak.
+ * ViewModel untuk mengelola layar detail profil anak dan riwayat skriningnya.
  */
 @HiltViewModel
 class ChildDetailViewModel @Inject constructor(
     private val getChildDetailUseCase: GetChildDetailUseCase,
+    private val getChildScreeningsUseCase: GetChildScreeningsUseCase,
     private val administrativeRegionRepository: AdministrativeRegionRepository,
     private val clock: AppClock,
     private val dispatchers: CoroutineDispatchers,
@@ -38,44 +40,59 @@ class ChildDetailViewModel @Inject constructor(
     val uiState: StateFlow<ChildDetailUiState> = _uiState.asStateFlow()
 
     init {
-        observeChildDetail()
+        observeChildDataAndScreenings()
     }
 
-    private fun observeChildDetail() {
+    private fun observeChildDataAndScreenings() {
         viewModelScope.launch(dispatchers.io) {
-            try {
-                _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-                getChildDetailUseCase(childIdArg).collect { child ->
-                    if (child != null) {
-                        val regionHierarchy = resolveRegion3Levels(child.assignedRegionCode)
-                        val displayDob = formatIndonesianDate(child.dateOfBirth)
-                        val ageText = calculateAgeText(child.dateOfBirth)
-                        _uiState.update {
-                            it.copy(
-                                child = child,
-                                displayDateOfBirth = displayDob,
-                                ageText = ageText,
-                                workRegionText = regionHierarchy,
-                                isLoading = false,
-                                isNotFound = false,
-                            )
-                        }
-                    } else {
-                        _uiState.update {
-                            it.copy(
-                                child = null,
-                                isLoading = false,
-                                isNotFound = true,
-                            )
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+
+            launch {
+                try {
+                    getChildDetailUseCase(childIdArg).collect { child ->
+                        if (child != null) {
+                            val regionHierarchy = resolveRegion3Levels(child.assignedRegionCode)
+                            val displayDob = formatIndonesianDate(child.dateOfBirth)
+                            val ageText = calculateAgeText(child.dateOfBirth)
+                            _uiState.update {
+                                it.copy(
+                                    child = child,
+                                    displayDateOfBirth = displayDob,
+                                    ageText = ageText,
+                                    workRegionText = regionHierarchy,
+                                    isLoading = false,
+                                    isNotFound = false,
+                                )
+                            }
+                        } else {
+                            _uiState.update {
+                                it.copy(
+                                    child = null,
+                                    isLoading = false,
+                                    isNotFound = true,
+                                )
+                            }
                         }
                     }
+                } catch (e: Exception) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = e.localizedMessage ?: "Gagal memuat detail profil anak",
+                        )
+                    }
                 }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = e.localizedMessage ?: "Gagal memuat detail profil anak",
-                    )
+            }
+
+            launch {
+                try {
+                    getChildScreeningsUseCase(childIdArg).collect { screeningsList ->
+                        _uiState.update {
+                            it.copy(screenings = screeningsList)
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Ignore background screening observation error
                 }
             }
         }

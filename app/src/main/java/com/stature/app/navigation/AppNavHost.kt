@@ -114,6 +114,7 @@ fun AppNavHost(
         composable<Home> {
             PlaceholderScreen(
                 onNavigateToChildList = { navController.navigate(ChildList) },
+                onNavigateToHistory = { navController.navigate(History) },
             )
         }
 
@@ -138,6 +139,7 @@ fun AppNavHost(
                 onBackClick = { navController.popBackStack() },
                 onEditClick = { childId -> navController.navigate(ChildEdit(childId)) },
                 onStartScreeningClick = { childId -> navController.navigate(Screening(childId)) },
+                onScreeningClick = { screeningId -> navController.navigate(ScreeningDetail(screeningId)) },
             )
         }
 
@@ -173,7 +175,22 @@ fun AppNavHost(
                 },
             )
         }
-        composable<History> { /* TODO */ }
+
+        composable<ScreeningDetail> { backStackEntry ->
+            backStackEntry.toRoute<ScreeningDetail>()
+            com.stature.app.feature.screening.detail.ScreeningDetailScreen(
+                onBackClick = { navController.popBackStack() },
+            )
+        }
+
+        composable<History> {
+            com.stature.app.feature.history.HistoryScreen(
+                onBackClick = { navController.popBackStack() },
+                onScreeningClick = { screeningId ->
+                    navController.navigate(ScreeningDetail(screeningId))
+                },
+            )
+        }
         composable<Sync> { /* TODO */ }
         composable<Profile> { /* TODO */ }
     }

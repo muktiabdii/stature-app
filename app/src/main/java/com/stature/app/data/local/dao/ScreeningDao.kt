@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.stature.app.data.local.entity.ScreeningEntity
+import com.stature.app.data.local.entity.ScreeningWithChildEntity
 import com.stature.app.data.local.entity.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -151,11 +152,11 @@ interface ScreeningDao {
      */
     @Query(
         """
-        SELECT s.* FROM screenings s
+        SELECT s.*, c.name AS child_name FROM screenings s
         INNER JOIN children c ON s.child_id = c.child_id
         WHERE c.record_status = 'ACTIVE'
         ORDER BY s.screened_at DESC
         """
     )
-    fun observeAllActiveScreenings(): kotlinx.coroutines.flow.Flow<List<ScreeningEntity>>
+    fun observeAllActiveScreenings(): Flow<List<ScreeningWithChildEntity>>
 }

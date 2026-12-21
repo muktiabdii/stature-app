@@ -56,9 +56,16 @@ import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.theme.DeepTeal
+import com.stature.app.core.ui.theme.LocalStatusColors
 import com.stature.app.core.ui.theme.OffWhite
 import com.stature.app.core.ui.theme.SoftMint
 import com.stature.app.core.ui.theme.TextSecondary
+import com.stature.app.domain.model.NutritionalStatus
+import com.stature.app.domain.model.Screening
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 // Warna yang diambil langsung dari Hi-Fi. Ganti dengan token theme bila sudah ada yang setara.
 private val TextPrimary = Color(0xFF081E26)
@@ -81,6 +88,7 @@ fun ChildDetailScreen(
     onEditClick: (String) -> Unit,
     onStartScreeningClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onScreeningClick: (String) -> Unit = {},
     viewModel: ChildDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -126,7 +134,6 @@ fun ChildDetailScreen(
                 val genderText = if (isMale) "Laki-laki" else "Perempuan"
                 val ageText = uiState.ageText.orEmpty()
                 val dobText = uiState.displayDateOfBirth.ifBlank { child.dateOfBirth }
-                // Hi-Fi hanya menampilkan tingkat desa, mis. "Desa Sumberejo".
                 val regionText = uiState.workRegionText
                     .ifBlank { child.assignedRegionCode }
                     .substringBefore(",")
@@ -198,10 +205,166 @@ fun ChildDetailScreen(
                         modifier = Modifier.semantics { heading() },
                     )
 
-                    EmptyScreeningHistory()
+                    if (uiState.screenings.isEmpty()) {
+                        EmptyScreeningHistory()
+                    } else {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            uiState.screenings.forEach { screening ->
+                                ChildScreeningHistoryCard(
+                                    screening = screening,
+                                    onClick = { onScreeningClick(screening.screeningId) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+/** Kartu item riwayat skrining anak. */
+@Composable
+private fun ChildScreeningHistoryCard(
+    screening: Screening,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val statusColors = LocalStatusColors.current
+    val colorScheme = MaterialTheme.colorScheme
+
+    val (label, containerColor, contentColor, iconRes) = when (screening.classification) {
+        NutritionalStatus.SEVERELY_STUNTED -> ClassificationStyle(
+            label = "Sangat pendek",
+            containerColor = colorScheme.errorContainer,
+            contentColor = colorScheme.onErrorContainer,
+            iconRes = R.drawable.ic_error,
+        )
+        NutritionalStatus.STUNTED -> ClassificationStyle(
+            label = "Pendek",
+            containerColor = statusColors.warningContainer,
+            contentColor = statusColors.onWarningContainer,
+            iconRes = R.drawable.ic_error,
+        )
+        NutritionalStatus.NORMAL -> ClassificationStyle(
+            label = "Normal",
+            containerColor = statusColors.successContainer,
+            contentColor = statusColors.onSuccessContainer,
+            iconRes = R.drawable.ic_check_circle,
+        )
+        NutritionalStatus.TALL -> ClassificationStyle(
+            label = "Tinggi",
+            containerColor = statusColors.infoContainer,
+            contentColor = statusColors.onInfoContainer,
+            iconRes = R.drawable.ic_info,
+        )
+    }
+
+    val syncStatusText = when (screening.syncStatus) {
+        "PENDING" -> "Menunggu dikirim"
+        "SYNCING" -> "Mengirim…"
+        "SYNCED" -> "Terkirim"
+        "FAILED" -> "Gagal dikirim"
+        else -> screening.syncStatus
+    }
+
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, DividerColor),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = formatScreenedAtDate(screening.screenedAt),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = TextSecondary,
+                )
+                StatureBadge(text = syncStatusText)
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "%.1f cm".format(screening.heightCm),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                    )
+                    Text(
+                        text = "Usia ${screening.ageMonths} bulan",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = containerColor,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(iconRes),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = contentColor,
+                        )
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = contentColor,
+                        )
+                    }
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                StatureBadge(text = if (screening.locationSource == "GPS") "GPS" else "Manual")
+            }
+        }
+    }
+}
+
+private data class ClassificationStyle(
+    val label: String,
+    val containerColor: Color,
+    val contentColor: Color,
+    val iconRes: Int,
+)
+
+private fun formatScreenedAtDate(isoUtc: String): String {
+    if (isoUtc.isBlank()) return ""
+    return try {
+        val instant = Instant.parse(isoUtc)
+        val zdt = instant.atZone(ZoneId.of("Asia/Jakarta"))
+        val formatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
+        zdt.format(formatter)
+    } catch (_: Exception) {
+        isoUtc
     }
 }
 

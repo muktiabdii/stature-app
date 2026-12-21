@@ -1,5 +1,6 @@
 package com.stature.app.domain.repository
 
+import com.stature.app.domain.model.ActiveScreeningItem
 import com.stature.app.domain.model.Screening
 import kotlinx.coroutines.flow.Flow
 
@@ -57,7 +58,7 @@ interface ScreeningRepository {
      * Observasi reaktif semua skrining untuk semua anak ACTIVE.
      * Diurutkan berdasarkan screenedAt (terbaru pertama).
      */
-    fun observeAllActiveScreenings(): Flow<List<Screening>>
+    fun observeAllActiveScreenings(): Flow<List<ActiveScreeningItem>>
 
     /**
      * Ambil semua skrining yang menunggu sinkronisasi (PENDING).

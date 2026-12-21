@@ -29,6 +29,7 @@ import com.stature.app.core.ui.theme.TealGreen
 fun PlaceholderScreen(
     onNavigateToChildList: () -> Unit,
     modifier: Modifier = Modifier,
+    onNavigateToHistory: () -> Unit = {},
 ) {
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -65,6 +66,11 @@ fun PlaceholderScreen(
             StaturePrimaryButton(
                 text = stringResource(R.string.child_list_title),
                 onClick = onNavigateToChildList,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            StaturePrimaryButton(
+                text = "Riwayat Skrining Global",
+                onClick = onNavigateToHistory,
             )
         }
     }

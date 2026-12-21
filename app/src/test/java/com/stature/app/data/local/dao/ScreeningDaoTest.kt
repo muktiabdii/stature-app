@@ -233,7 +233,8 @@ class ScreeningDaoTest : BaseDaoTest() {
 
         val result = dao.observeAllActiveScreenings().first()
         assertEquals(1, result.size)
-        assertEquals("child-001", result.first().childId)
+        assertEquals("child-001", result.first().screening.childId)
+        assertEquals("Anak Uji", result.first().childName)
     }
 
     @Test
@@ -244,9 +245,9 @@ class ScreeningDaoTest : BaseDaoTest() {
         dao.insert(screeningEntity("screen-003").copy(screenedAt = "2025-01-02T10:00:00Z"))
 
         val result = dao.observeAllActiveScreenings().first()
-        assertEquals("screen-002", result[0].screeningId)
-        assertEquals("screen-003", result[1].screeningId)
-        assertEquals("screen-001", result[2].screeningId)
+        assertEquals("screen-002", result[0].screening.screeningId)
+        assertEquals("screen-003", result[1].screening.screeningId)
+        assertEquals("screen-001", result[2].screening.screeningId)
     }
 
     @Test

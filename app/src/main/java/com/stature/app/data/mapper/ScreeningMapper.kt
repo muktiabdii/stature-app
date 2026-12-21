@@ -2,6 +2,8 @@ package com.stature.app.data.mapper
 
 import com.stature.app.data.local.entity.GenderEntity
 import com.stature.app.data.local.entity.ScreeningEntity
+import com.stature.app.data.local.entity.ScreeningWithChildEntity
+import com.stature.app.domain.model.ActiveScreeningItem
 import com.stature.app.domain.model.Gender
 import com.stature.app.domain.model.NutritionalStatus
 import com.stature.app.domain.model.Screening
@@ -11,6 +13,11 @@ import com.stature.app.domain.model.Screening
  *
  * Gender dan Classification dikonversi eksplisit via enum values, bukan ordinal.
  */
+
+fun ScreeningWithChildEntity.toDomain(): ActiveScreeningItem = ActiveScreeningItem(
+    screening = screening.toDomain(),
+    childName = childName,
+)
 
 fun ScreeningEntity.toDomain(): Screening = Screening(
     screeningId = screeningId,

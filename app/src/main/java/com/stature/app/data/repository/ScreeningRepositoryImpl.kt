@@ -5,6 +5,7 @@ import com.stature.app.data.local.entity.GenderEntity
 import com.stature.app.data.local.entity.ScreeningEntity
 import com.stature.app.data.local.entity.SyncStatus
 import com.stature.app.data.mapper.toDomain
+import com.stature.app.domain.model.ActiveScreeningItem
 import com.stature.app.domain.model.Screening
 import com.stature.app.domain.repository.ScreeningRepository
 import kotlinx.coroutines.flow.Flow
@@ -68,7 +69,7 @@ internal class ScreeningRepositoryImpl(
         }
     }
 
-    override fun observeAllActiveScreenings(): Flow<List<Screening>> {
+    override fun observeAllActiveScreenings(): Flow<List<ActiveScreeningItem>> {
         return screeningDao.observeAllActiveScreenings().map { entities ->
             entities.map { it.toDomain() }
         }
