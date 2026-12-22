@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="112dp"
+    android:height="112dp"
+    android:viewportWidth="112"
+    android:viewportHeight="112">
+    <!-- Latar lingkaran SoftMint -->
+    <path
+        android:fillColor="#DCEFEB"
+        android:fillAlpha="0.7"
+        android:pathData="M56,0 A56,56 0 1,1 55.99,0 Z" />
+
+    <!-- Kartu Papan Putih (Clipboard base) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,8 H88 A8,8 0 0,1 96,16 V96 A8,8 0 0,1 88,104 H24 A8,8 0 0,1 16,96 V16 A8,8 0 0,1 24,8 Z" />
+
+    <!-- Klip Atas (Dark Teal / Navy) -->
+    <path
+        android:fillColor="#003541"
+        android:pathData="M40,4 C40,2.89543 40.8954,2 42,2 H70 C71.1046,2 72,2.89543 72,4 V12 H40 V4 Z" />
+
+    <!-- Lubang/Detail Klip Putih -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M52,5 H60 A2,2 0 0,1 62,7 V7 A2,2 0 0,1 60,9 H52 A2,2 0 0,1 50,7 V7 A2,2 0 0,1 52,5 Z" />
+
+    <!-- Garis Baris Isi Dokumen (SoftMint) -->
+    <path
+        android:fillColor="#DCEFEB"
+        android:pathData="M29,24 H83 A3,3 0 0,1 86,27 V27 A3,3 0 0,1 83,30 H29 A3,3 0 0,1 26,27 V27 A3,3 0 0,1 29,24 Z" />
+    <path
+        android:fillColor="#DCEFEB"
+        android:pathData="M29,36 H71 A3,3 0 0,1 74,39 V39 A3,3 0 0,1 71,42 H29 A3,3 0 0,1 26,39 V39 A3,3 0 0,1 29,36 Z" />
+    <path
+        android:fillColor="#DCEFEB"
+        android:pathData="M29,48 H59 A3,3 0 0,1 62,51 V51 A3,3 0 0,1 59,54 H29 A3,3 0 0,1 26,51 V51 A3,3 0 0,1 29,48 Z" />
+
+    <!-- Badge Lingkaran Oranye (Accent) di kanan bawah -->
+    <path
+        android:fillColor="#E8A13B"
+        android:pathData="M86,80 A14,14 0 1,1 85.99,80 Z" />
+
+    <!-- Ikon Pengukur/Sticker Putih pada Badge Oranye -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M80.6667,98 C80.3,98 79.9862,97.8694 79.725,97.6083 C79.4639,97.3472 79.3334,97.0333 79.3334,96.6667 V91.3333 C79.3334,90.9667 79.4639,90.6528 79.725,90.3917 C79.9862,90.1306 80.3,90 80.6667,90 H91.3334 C91.7,90 92.0139,90.1306 92.275,90.3917 C92.5362,90.6528 92.6667,90.9667 92.6667,91.3333 V96.6667 C92.6667,97.0333 92.5362,97.3472 92.275,97.6083 C92.0139,97.8694 91.7,98 91.3334,98 H80.6667 V98 M80.6667,96.6667 H91.3334 V91.3333 H89.3334 V94 H88 V91.3333 H86.6667 V94 H85.3334 V91.3333 H84 V94 H82.6667 V91.3333 H80.6667 V96.6667 Z" />
+</vector>
