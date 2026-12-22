@@ -432,26 +432,24 @@ private fun LockedFooter() {
 
 @Composable
 private fun DetailTopBar(onBackClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(OffWhite)) {
-        Row(
-            modifier = Modifier
-                .statusBarsPadding()
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBackClick) {
-                Icon(painterResource(R.drawable.ic_back), contentDescription = "Kembali", tint = TextPrimary)
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                "Detail Skrining",
-                style = MaterialTheme.typography.titleLarge,
-                color = TextPrimary,
-                modifier = Modifier.semantics { heading() },
-            )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(OffWhite)
+            .statusBarsPadding()
+            .height(64.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBackClick) {
+            Icon(painterResource(R.drawable.ic_back), contentDescription = "Kembali", tint = TextPrimary)
         }
-        HorizontalDivider(color = DividerColor)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "Detail Skrining",
+            style = MaterialTheme.typography.titleLarge,
+            color = TextPrimary,
+            modifier = Modifier.semantics { heading() },
+        )
     }
 }
