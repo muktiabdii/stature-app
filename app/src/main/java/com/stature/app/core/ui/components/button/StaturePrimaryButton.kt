@@ -43,8 +43,13 @@ fun StaturePrimaryButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = DeepTeal,
             contentColor = Color.White,
-            disabledContainerColor = MaterialTheme.colorScheme.outlineVariant,
-            disabledContentColor = TextDisabled,
+            // Saat loading tombol tetap berwarna teal (agak redup) dengan teks putih, bukan abu-abu.
+            disabledContainerColor = if (isLoading) {
+                DeepTeal.copy(alpha = 0.88f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
+            disabledContentColor = if (isLoading) Color.White else TextDisabled,
         ),
     ) {
         if (isLoading) {

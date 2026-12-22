@@ -43,6 +43,7 @@ class PerformScreeningUseCase @Inject constructor(
         heightCm: Float,
         locationInput: ScreeningLocationInput,
         confirmedHeightWarning: Boolean = false,
+        customAgeMonths: Int? = null,
     ): AppResult<Screening, PerformScreeningError> {
         val nowInstant = clock.now()
 
@@ -58,7 +59,7 @@ class PerformScreeningUseCase @Inject constructor(
             return AppResult.Failure(PerformScreeningError.ChildInactive)
         }
 
-        // 3. Hitung age_months berdasarkan tanggal lahir dan AppClock
+        // 3. Hitung age_months berdasarkan tanggal lahir dan AppClock (atau gunakan customAgeMonths dari form jika diisi)
         val todayDate = nowInstant.atZone(ZoneId.systemDefault()).toLocalDate()
         val dobDate = try {
             LocalDate.parse(child.dateOfBirth.trim())
@@ -74,11 +75,11 @@ class PerformScreeningUseCase @Inject constructor(
             )
         }
 
-        val period = Period.between(dobDate, todayDate)
-        val ageMonths = (period.years * 12) + period.months
+        val computedAgeMonths = (Period.between(dobDate, todayDate).years * 12) + Period.between(dobDate, todayDate).months
+        val ageMonths = customAgeMonths ?: computedAgeMonths
 
         // 4. Validasi rentang usia 0–60 bulan
-        if (ageMonths !in MIN_AGE_MONTHS..MAX_AGE_MONTHS) {
+        if ((ageMonths !in MIN_AGE_MONTHS..MAX_AGE_MONTHS)) {
             return AppResult.Failure(
                 PerformScreeningError.InvalidAge(
                     "Usia anak ($ageMonths bulan) berada di luar rentang valid skrining (0–60 bulan).",

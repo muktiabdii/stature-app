@@ -2,34 +2,44 @@ package com.stature.app.feature.screening.form.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.stature.app.R
-import com.stature.app.core.ui.components.badge.StatureBadge
-import com.stature.app.core.ui.components.banner.StatureBanner
-import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.button.StaturePrimaryButton
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.DividerColor
 import com.stature.app.core.ui.theme.TextSecondary
@@ -42,263 +52,277 @@ enum class LocationMode {
     MANUAL,
 }
 
-private val RegionBackground = Color(0xFFECF1EF)
+private val TextPrimary = Color(0xFF263B43)
+private val IconTeal = Color(0xFF267C78)
+private val MintSurface = Color(0xFFDCEFEB)
+private val InfoBackground = Color(0xFFE4ECF6)
+private val InfoText = Color(0xFF2F4B73)
+private val InfoAccent = Color(0xFF4A6E9E)
+private val LockedBackground = Color(0xFFEBF0EE)
+private val LockedContent = Color(0xFFBFC8CA)
+private val SheetHandleColor = Color(0xFFC5D3D0)
 
 /**
- * Kartu pemilih sumber lokasi (GPS vs Wilayah Manual Desa).
- *
- * Mengikuti Design System §8.8 & §9.4.
+ * Baris status lokasi pemeriksaan, sesuai Hi-Fi:
+ * - GPS berhasil / sedang dicari: "Lokasi pemeriksaan: otomatis".
+ * - GPS gagal: baris biru "Lokasi otomatis belum tersedia." dengan tautan "Pilih Wilayah".
+ * - Wilayah manual terpilih: "Lokasi pemeriksaan: <nama desa>" (ketuk untuk mengubah).
+ * - [enabled] = false: "Lokasi pemeriksaan: terkunci".
  */
 @Composable
 fun LocationSelectorCard(
     locationMode: LocationMode,
-    onLocationModeChanged: (LocationMode) -> Unit,
     latitude: Double?,
     longitude: Double?,
     isFetchingGps: Boolean,
-    gpsErrorText: String?,
     workRegionText: String,
-    onRequestGpsPermission: () -> Unit,
-    onRetryGps: () -> Unit,
+    onPickRegionClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = "Lokasi pemeriksaan",
-            style = MaterialTheme.typography.labelMedium,
-            color = TextSecondary,
+    val gpsReady = latitude != null && longitude != null
+
+    when {
+        !enabled -> LocationRow(
+            prefix = "Lokasi pemeriksaan: ",
+            value = "terkunci",
+            locked = true,
+            modifier = modifier,
         )
 
-        // Segmented selector (GPS vs Manual)
+        locationMode == LocationMode.MANUAL -> LocationRow(
+            prefix = "Lokasi pemeriksaan: ",
+            value = workRegionText.substringBefore(",").trim().ifBlank { "wilayah manual" },
+            onClick = onPickRegionClick,
+            modifier = modifier,
+        )
+
+        isFetchingGps && !gpsReady -> LocationRow(
+            prefix = "Lokasi pemeriksaan: ",
+            value = "mencari…",
+            showProgress = true,
+            modifier = modifier,
+        )
+
+        gpsReady -> LocationRow(
+            prefix = "Lokasi pemeriksaan: ",
+            value = "otomatis",
+            modifier = modifier,
+        )
+
+        else -> GpsUnavailableRow(
+            onPickRegionClick = onPickRegionClick,
+            modifier = modifier,
+        )
+    }
+}
+
+@Composable
+private fun LocationRow(
+    prefix: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    locked: Boolean = false,
+    showProgress: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (locked) LockedBackground else MaterialTheme.colorScheme.surface,
+        border = if (locked) null else BorderStroke(1.dp, DividerColor),
+        modifier = modifier
+            .fillMaxWidth()
+            .let { if (onClick != null) it.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick) else it },
+    ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(RegionBackground)
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                .heightIn(min = 38.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            LocationOptionChip(
-                text = "GPS Otomatis",
-                iconRes = R.drawable.ic_location_pin,
-                isSelected = locationMode == LocationMode.GPS,
-                onClick = {
-                    onLocationModeChanged(LocationMode.GPS)
-                    onRequestGpsPermission()
+            if (showProgress) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    color = IconTeal,
+                    strokeWidth = 2.dp,
+                )
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.ic_my_location),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (locked) LockedContent else IconTeal,
+                )
+            }
+            Text(
+                text = buildAnnotatedString {
+                    append(prefix)
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = if (locked) LockedContent else DeepTeal)) {
+                        append(value)
+                    }
                 },
-                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (locked) LockedContent else TextPrimary,
             )
-
-            LocationOptionChip(
-                text = "Wilayah Manual",
-                iconRes = R.drawable.ic_icon_location_administrative,
-                isSelected = locationMode == LocationMode.MANUAL,
-                onClick = { onLocationModeChanged(LocationMode.MANUAL) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // Tampilan konten berdasarkan mode terpilih
-        when (locationMode) {
-            LocationMode.GPS -> {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, DividerColor),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_location_pin),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = DeepTeal,
-                                )
-                                Text(
-                                    text = "Koordinat GPS",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                            }
-
-                            StatureBadge(text = "GPS")
-                        }
-
-                        if (isFetchingGps) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    color = DeepTeal,
-                                    strokeWidth = 2.dp,
-                                )
-                                Text(
-                                    text = "Mencari lokasi GPS…",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = TextSecondary,
-                                )
-                            }
-                        } else if (latitude != null && longitude != null) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Lintang: %.6f, Bujur: %.6f".format(latitude, longitude),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = "Koordinat berhasil diperoleh secara otomatis.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary,
-                                )
-                            }
-
-                            OutlinedButton(
-                                onClick = onRetryGps,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.height(36.dp),
-                            ) {
-                                Text(
-                                    text = "Ambil Ulang Lokasi",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = DeepTeal,
-                                )
-                            }
-                        } else {
-                            if (gpsErrorText != null) {
-                                StatureBanner(
-                                    message = gpsErrorText,
-                                    type = StatureBannerType.Info,
-                                )
-                            }
-
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                OutlinedButton(
-                                    onClick = onRetryGps,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.height(36.dp),
-                                ) {
-                                    Text(
-                                        text = "Coba Lagi GPS",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = DeepTeal,
-                                    )
-                                }
-
-                                Text(
-                                    text = "atau pilih Wilayah Manual di atas",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = TextSecondary,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            LocationMode.MANUAL -> {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = RegionBackground,
-                    border = BorderStroke(1.dp, DividerColor),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_icon_location_administrative),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .size(20.dp),
-                            tint = DeepTeal,
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = workRegionText.ifBlank { "Wilayah Kerja Nakes" },
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                StatureBadge(text = "Manual")
-                            }
-                            Text(
-                                text = "Sesuai wilayah kerja desa/kelurahan Anda.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary,
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }
 
 @Composable
-private fun LocationOptionChip(
-    text: String,
-    iconRes: Int,
-    isSelected: Boolean,
-    onClick: () -> Unit,
+private fun GpsUnavailableRow(
+    onPickRegionClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
-        border = if (isSelected) BorderStroke(1.dp, DividerColor) else null,
-        modifier = modifier.height(40.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = InfoBackground,
+        modifier = modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .heightIn(min = 38.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                painter = painterResource(iconRes),
+                painter = painterResource(R.drawable.ic_info_circle),
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = if (isSelected) DeepTeal else TextSecondary,
+                modifier = Modifier.size(18.dp),
+                tint = InfoAccent,
             )
-            Spacer(Modifier.width(6.dp))
             Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) DeepTeal else TextSecondary,
+                text = "Lokasi otomatis belum tersedia.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = InfoText,
+                modifier = Modifier.weight(1f),
             )
+            Text(
+                text = "Pilih Wilayah",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                textDecoration = TextDecoration.Underline,
+                color = InfoAccent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(4.dp))
+                    .clickable(onClick = onPickRegionClick)
+                    .padding(vertical = 4.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Bottom sheet "Pilih wilayah": nakes hanya bisa memakai wilayah kerjanya sendiri,
+ * jadi hanya ada satu opsi (terkunci) yang sudah terpilih.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RegionPickerSheet(
+    regionText: String,
+    canConfirm: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val village = regionText.substringBefore(",").trim().ifBlank { "Wilayah kerja Anda" }
+    val parent = if (regionText.contains(",")) regionText.substringAfter(",").trim() else ""
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = SheetHandleColor) },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+        ) {
+            Text(
+                text = "Pilih wilayah",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Anda hanya dapat memilih wilayah kerja Anda.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+            )
+            Spacer(Modifier.height(16.dp))
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MintSurface,
+                border = BorderStroke(1.dp, IconTeal),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_lock),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = TextPrimary,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = village,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = DeepTeal,
+                        )
+                        if (parent.isNotBlank()) {
+                            Text(
+                                text = parent,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextSecondary,
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(DeepTeal),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_check_mark),
+                            contentDescription = "Terpilih",
+                            modifier = Modifier.size(14.dp),
+                            tint = Color.White,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            StaturePrimaryButton(
+                text = "Gunakan Wilayah Ini",
+                enabled = canConfirm,
+                onClick = onConfirm,
+            )
+
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "Batal",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = IconTeal,
+                )
+            }
         }
     }
 }

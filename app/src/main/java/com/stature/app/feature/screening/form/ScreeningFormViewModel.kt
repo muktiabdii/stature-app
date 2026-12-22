@@ -16,6 +16,7 @@ import com.stature.app.domain.usecase.PerformScreeningUseCase
 import com.stature.app.domain.usecase.ScreeningLocationInput
 import com.stature.app.feature.screening.form.components.LocationMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +29,31 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
+
+/**
+ * State tambahan form skrining: input manual usia & jenis kelamin (sesuai Hi-Fi),
+ * serta penanda dialog / bottom sheet yang sedang tampil.
+ */
+data class ScreeningFormExtras(
+    val ageInput: String = "",
+    val ageError: String? = null,
+    /** "MALE" atau "FEMALE"; diisi awal dari profil anak lalu bisa diubah di form. */
+    val genderInput: String = "",
+    val showLocationPermissionDialog: Boolean = false,
+    val showRegionSheet: Boolean = false,
+    val showCalculationErrorDialog: Boolean = false,
+    val isSessionExpired: Boolean = false,
+) {
+    val ageMonths: Int? get() = ageInput.toIntOrNull()
+    val isAgeValid: Boolean get() = ageMonths?.let { it in MIN_AGE_MONTHS..MAX_AGE_MONTHS } == true
+}
+
+private const val MIN_AGE_MONTHS = 0
+private const val MAX_AGE_MONTHS = 60
+private const val AGE_RANGE_ERROR = "Usia harus antara 0 sampai 60 bulan."
+private const val HEIGHT_ERROR = "Tinggi badan harus lebih dari 0."
+private const val SESSION_EXPIRED_MESSAGE =
+    "Waktu masuk habis. Sambungkan internet dan masuk kembali untuk melanjutkan skrining."
 
 /**
  * ViewModel untuk mengelola alur dan state form skrining antropometri.
@@ -48,6 +74,11 @@ class ScreeningFormViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(ScreeningFormUiState(childId = childIdArg))
     val uiState: StateFlow<ScreeningFormUiState> = _uiState.asStateFlow()
+
+    private val _extras = MutableStateFlow(ScreeningFormExtras())
+    val extras: StateFlow<ScreeningFormExtras> = _extras.asStateFlow()
+
+    private var permissionPromptShown = false
 
     init {
         loadChildAndRegionData()
@@ -113,6 +144,10 @@ class ScreeningFormViewModel @Inject constructor(
                     workRegionText = workRegionText,
                 )
             }
+            // Jenis kelamin awal mengikuti profil anak, tetapi tetap bisa diubah di form.
+            _extras.update { current ->
+                if (current.genderInput.isBlank()) current.copy(genderInput = child.gender.name) else current
+            }
         }
     }
 
@@ -154,13 +189,80 @@ class ScreeningFormViewModel @Inject constructor(
     }
 
     fun onHeightInputChanged(newText: String) {
+        val parsed = newText.trim().replace(',', '.').toFloatOrNull()
+        val error = if (newText.isNotBlank() && (parsed == null || parsed <= 0f)) HEIGHT_ERROR else null
         _uiState.update {
             it.copy(
                 heightCmInput = newText,
-                heightError = null,
+                heightError = error,
                 errorMessage = null,
             )
         }
+    }
+
+    // ---- Input manual usia & jenis kelamin ----
+
+    fun onAgeInputChanged(newText: String) {
+        val digits = newText.filter(Char::isDigit).take(3)
+        _extras.update { it.copy(ageInput = digits, ageError = ageErrorFor(digits)) }
+    }
+
+    fun onAgeIncrement() {
+        val next = ((_extras.value.ageMonths ?: 0) + 1).coerceAtMost(999)
+        onAgeInputChanged(next.toString())
+    }
+
+    fun onAgeDecrement() {
+        val current = _extras.value.ageMonths ?: return
+        onAgeInputChanged((current - 1).coerceAtLeast(MIN_AGE_MONTHS).toString())
+    }
+
+    fun onGenderChanged(gender: String) {
+        _extras.update { it.copy(genderInput = gender) }
+    }
+
+    private fun ageErrorFor(digits: String): String? {
+        val months = digits.toIntOrNull() ?: return null
+        return if (months in MIN_AGE_MONTHS..MAX_AGE_MONTHS) null else AGE_RANGE_ERROR
+    }
+
+    // ---- Dialog izin lokasi, pemilih wilayah, dan dialog gagal hitung ----
+
+    /** Menampilkan dialog izin lokasi sekali saja per sesi layar. */
+    fun promptLocationPermissionOnce() {
+        if (permissionPromptShown) return
+        permissionPromptShown = true
+        _extras.update { it.copy(showLocationPermissionDialog = true) }
+    }
+
+    fun onDismissLocationPermissionDialog() {
+        _extras.update { it.copy(showLocationPermissionDialog = false) }
+    }
+
+    fun onChooseManualFromPermissionDialog() {
+        _extras.update { it.copy(showLocationPermissionDialog = false, showRegionSheet = true) }
+    }
+
+    fun onOpenRegionSheet() {
+        _extras.update { it.copy(showRegionSheet = true) }
+    }
+
+    fun onDismissRegionSheet() {
+        _extras.update { it.copy(showRegionSheet = false) }
+    }
+
+    fun onUseManualRegion() {
+        _uiState.update { it.copy(locationMode = LocationMode.MANUAL) }
+        _extras.update { it.copy(showRegionSheet = false) }
+    }
+
+    fun onDismissCalculationErrorDialog() {
+        _extras.update { it.copy(showCalculationErrorDialog = false) }
+    }
+
+    fun onRetryCalculation() {
+        _extras.update { it.copy(showCalculationErrorDialog = false) }
+        submitScreening()
     }
 
     fun onLocationModeChanged(mode: LocationMode) {
@@ -191,11 +293,14 @@ class ScreeningFormViewModel @Inject constructor(
         val currentState = _uiState.value
         if (currentState.isSubmitting) return
 
-        val heightFloat = currentState.heightCmInput.trim().toFloatOrNull()
+        if (!_extras.value.isAgeValid) {
+            _extras.update { it.copy(ageError = it.ageError ?: "Usia wajib diisi.") }
+            return
+        }
+
+        val heightFloat = currentState.heightCmInput.trim().replace(',', '.').toFloatOrNull()
         if (heightFloat == null || !heightFloat.isFinite() || heightFloat <= 0f) {
-            _uiState.update {
-                it.copy(heightError = "Tinggi badan harus berupa angka lebih besar dari 0 cm.")
-            }
+            _uiState.update { it.copy(heightError = HEIGHT_ERROR) }
             return
         }
 
@@ -229,6 +334,7 @@ class ScreeningFormViewModel @Inject constructor(
         }
 
         viewModelScope.launch(dispatchers.io) {
+            val startTime = System.currentTimeMillis()
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
 
             val result = performScreeningUseCase(
@@ -236,7 +342,14 @@ class ScreeningFormViewModel @Inject constructor(
                 heightCm = heightCm,
                 locationInput = locationInput,
                 confirmedHeightWarning = confirmedWarning,
+                customAgeMonths = _extras.value.ageMonths,
             )
+
+            val elapsedTime = System.currentTimeMillis() - startTime
+            val minLoadingMillis = 1000L
+            if (elapsedTime < minLoadingMillis) {
+                delay(minLoadingMillis - elapsedTime)
+            }
 
             when (result) {
                 is AppResult.Success -> {
@@ -302,25 +415,17 @@ class ScreeningFormViewModel @Inject constructor(
                             _uiState.update {
                                 it.copy(
                                     isSubmitting = false,
-                                    errorMessage = "Pengguna belum login.",
+                                    errorMessage = SESSION_EXPIRED_MESSAGE,
                                 )
                             }
+                            _extras.update { it.copy(isSessionExpired = true) }
                         }
-                        is PerformScreeningError.InferenceFailed -> {
-                            _uiState.update {
-                                it.copy(
-                                    isSubmitting = false,
-                                    errorMessage = "Gagal menjalankan inferensi model stunting: ${err.cause.localizedMessage}",
-                                )
-                            }
-                        }
-                        is PerformScreeningError.SaveFailed -> {
-                            _uiState.update {
-                                it.copy(
-                                    isSubmitting = false,
-                                    errorMessage = "Gagal menyimpan hasil skrining ke database lokal: ${err.cause.localizedMessage}",
-                                )
-                            }
+                        // Sesuai Hi-Fi: gagal hitung/simpan ditampilkan sebagai dialog "Coba Lagi".
+                        is PerformScreeningError.InferenceFailed,
+                        is PerformScreeningError.SaveFailed,
+                        -> {
+                            _uiState.update { it.copy(isSubmitting = false) }
+                            _extras.update { it.copy(showCalculationErrorDialog = true) }
                         }
                     }
                 }

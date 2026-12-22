@@ -1,6 +1,8 @@
 package com.stature.app.feature.screening.form
 
 import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -34,14 +36,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
@@ -50,22 +58,29 @@ import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
 import com.stature.app.core.ui.components.empty.StatureEmptyState
+import com.stature.app.core.ui.components.gender.StatureGenderSegmentedControl
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.DividerColor
 import com.stature.app.core.ui.theme.OffWhite
 import com.stature.app.core.ui.theme.SoftMint
 import com.stature.app.core.ui.theme.TextSecondary
+import com.stature.app.feature.screening.form.components.AgeStepperField
+import com.stature.app.feature.screening.form.components.CalculationErrorDialog
 import com.stature.app.feature.screening.form.components.HeightInputField
 import com.stature.app.feature.screening.form.components.HeightWarningDialog
+import com.stature.app.feature.screening.form.components.LocationPermissionDialog
 import com.stature.app.feature.screening.form.components.LocationSelectorCard
+import com.stature.app.feature.screening.form.components.RegionPickerSheet
 
-private val TextPrimary = Color(0xFF081E26)
+// Warna yang diambil langsung dari Hi-Fi. Ganti dengan token theme bila sudah ada yang setara.
+private val TextPrimary = Color(0xFF263B43)
 private val InactiveAvatarBackground = Color(0xFFE4ECEB)
 
 /**
  * Layar Form Skrining Antropometri (Screening Form Screen).
  *
- * Mengikuti Design System §8.2, §8.8, §9.4.
+ * Sesuai Hi-Fi: chip anak, usia (stepper), jenis kelamin, tinggi badan, status lokasi,
+ * lalu tombol "Lihat Hasil". Usia dan jenis kelamin diinput manual di form ini.
  */
 @Composable
 fun ScreeningFormScreen(
@@ -75,6 +90,10 @@ fun ScreeningFormScreen(
     viewModel: ScreeningFormViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val extras by viewModel.extras.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -82,32 +101,83 @@ fun ScreeningFormScreen(
         viewModel.fetchGpsLocation()
     }
 
+    // Tanyakan izin lokasi saat layar dibuka jika belum diberikan.
+    LaunchedEffect(Unit) {
+        if (!hasLocationPermission(context)) {
+            viewModel.promptLocationPermissionOnce()
+        }
+    }
+
     LaunchedEffect(uiState.submissionSuccessScreeningId) {
         val screeningId = uiState.submissionSuccessScreeningId
         if (!screeningId.isNullOrBlank()) {
+            focusManager.clearFocus(force = true)
+            keyboardController?.hide()
             onScreeningSuccess(screeningId)
         }
+    }
+
+    if (extras.showLocationPermissionDialog) {
+        LocationPermissionDialog(
+            onAllow = {
+                viewModel.onDismissLocationPermissionDialog()
+                locationPermissionLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                    ),
+                )
+            },
+            onChooseManual = viewModel::onChooseManualFromPermissionDialog,
+            onDismiss = viewModel::onDismissLocationPermissionDialog,
+        )
+    }
+
+    if (extras.showRegionSheet) {
+        RegionPickerSheet(
+            regionText = uiState.workRegionText,
+            canConfirm = uiState.workRegionCode.isNotBlank(),
+            onConfirm = viewModel::onUseManualRegion,
+            onDismiss = viewModel::onDismissRegionSheet,
+        )
+    }
+
+    if (extras.showCalculationErrorDialog) {
+        CalculationErrorDialog(
+            onRetry = viewModel::onRetryCalculation,
+            onDismiss = viewModel::onDismissCalculationErrorDialog,
+        )
     }
 
     if (uiState.showHeightWarningDialog && uiState.pendingHeightCmWarning != null) {
         HeightWarningDialog(
             heightCm = uiState.pendingHeightCmWarning!!,
-            onConfirm = viewModel::onConfirmHeightWarningAndSubmit,
+            onConfirm = {
+                focusManager.clearFocus(force = true)
+                keyboardController?.hide()
+                viewModel.onConfirmHeightWarningAndSubmit()
+            },
             onDismiss = viewModel::onDismissHeightWarningDialog,
         )
     }
+
+    val heightValue = uiState.heightCmInput.trim().replace(',', '.').toFloatOrNull()
+    val canSubmit = extras.isAgeValid &&
+        heightValue != null && heightValue > 0f &&
+        uiState.heightError == null &&
+        !extras.isSessionExpired
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = OffWhite,
         topBar = {
             ScreeningFormTopBar(
-                title = "Skrining Antropometri",
+                title = "Skrining",
                 onBackClick = onBackClick,
             )
         },
         bottomBar = {
-            if (!uiState.isLoadingChild && !uiState.isChildInactive && !uiState.isAgeInvalid) {
+            if (!uiState.isLoadingChild && !uiState.isChildInactive) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -125,11 +195,15 @@ fun ScreeningFormScreen(
                             .padding(16.dp),
                     ) {
                         StaturePrimaryButton(
-                            text = "Hitung Hasil Skrining",
-                            enabled = uiState.isFormValid,
+                            text = "Lihat Hasil",
+                            enabled = canSubmit,
                             isLoading = uiState.isSubmitting,
-                            loadingText = "Menghitung & Menyimpan…",
-                            onClick = viewModel::submitScreening,
+                            loadingText = "Menghitung…",
+                            onClick = {
+                                focusManager.clearFocus(force = true)
+                                keyboardController?.hide()
+                                viewModel.submitScreening()
+                            },
                         )
                     }
                 }
@@ -161,12 +235,16 @@ fun ScreeningFormScreen(
                 }
             }
             else -> {
+                // Terkunci total saat sesi habis; hanya-baca selama perhitungan berjalan.
+                val formEnabled = !extras.isSessionExpired
+                val isSubmitting = uiState.isSubmitting
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(paddingValues)
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     uiState.errorMessage?.let { message ->
@@ -183,49 +261,50 @@ fun ScreeningFormScreen(
                         )
                     }
 
-                    if (uiState.isAgeInvalid) {
-                        StatureBanner(
-                            message = "Usia anak (${uiState.ageText ?: "di luar 0-60 bulan"}) berada di luar rentang valid skrining stunting (0–60 bulan). Skrining tidak dapat dilanjutkan.",
-                            type = StatureBannerType.Warning,
-                        )
-                    }
-
-                    // Kartu Profil Anak Read-only
-                    ChildProfileHeaderCard(
+                    ChildChip(
                         name = uiState.childName,
-                        subtitle = "${uiState.ageText ?: ""} • ${if (uiState.gender.name == "MALE") "Laki-laki" else "Perempuan"}",
-                        displayDob = uiState.displayDateOfBirth,
                         isInactive = uiState.isChildInactive,
+                        enabled = formEnabled,
                     )
 
-                    if (!uiState.isChildInactive && !uiState.isAgeInvalid) {
-                        // Input Tinggi Badan
+                    if (!uiState.isChildInactive) {
+                        AgeStepperField(
+                            value = extras.ageInput,
+                            onValueChange = viewModel::onAgeInputChanged,
+                            onIncrement = viewModel::onAgeIncrement,
+                            onDecrement = viewModel::onAgeDecrement,
+                            errorMessage = extras.ageError,
+                            enabled = formEnabled,
+                            readOnly = isSubmitting,
+                        )
+
+                        StatureGenderSegmentedControl(
+                            selectedGender = extras.genderInput,
+                            onGenderSelected = {},
+                            enabled = false,
+                            labelColor = TextPrimary,
+                            height = 44.dp,
+                            contentPadding = 3.dp,
+                        )
+
                         HeightInputField(
                             value = uiState.heightCmInput,
                             onValueChange = viewModel::onHeightInputChanged,
+                            helperText = "Ukur dengan alat ukur tinggi/panjang badan.",
                             isError = uiState.heightError != null,
                             errorMessage = uiState.heightError,
-                            enabled = !uiState.isSubmitting,
+                            enabled = formEnabled,
+                            readOnly = isSubmitting,
                         )
 
-                        // Kartu Lokasi
                         LocationSelectorCard(
                             locationMode = uiState.locationMode,
-                            onLocationModeChanged = viewModel::onLocationModeChanged,
                             latitude = uiState.gpsLatitude,
                             longitude = uiState.gpsLongitude,
                             isFetchingGps = uiState.isFetchingGps,
-                            gpsErrorText = uiState.gpsErrorText,
                             workRegionText = uiState.workRegionText,
-                            onRequestGpsPermission = {
-                                locationPermissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.ACCESS_FINE_LOCATION,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                                    ),
-                                )
-                            },
-                            onRetryGps = viewModel::fetchGpsLocation,
+                            onPickRegionClick = viewModel::onOpenRegionSheet,
+                            enabled = formEnabled,
                         )
                     }
                 }
@@ -234,113 +313,92 @@ fun ScreeningFormScreen(
     }
 }
 
+private fun hasLocationPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+
+/** Top bar Hi-Fi: panah kembali dan judul, tanpa garis pemisah. */
 @Composable
 private fun ScreeningFormTopBar(
     title: String,
     onBackClick: () -> Unit,
 ) {
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(OffWhite),
+            .background(OffWhite)
+            .statusBarsPadding()
+            .height(64.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .statusBarsPadding()
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBackClick) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_back),
-                    contentDescription = "Kembali",
-                    tint = TextPrimary,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
-                modifier = Modifier.semantics { heading() },
+        IconButton(onClick = onBackClick) {
+            Icon(
+                painter = painterResource(R.drawable.ic_back),
+                contentDescription = "Kembali",
+                tint = TextPrimary,
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(DividerColor),
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Medium,
+            color = TextPrimary,
+            modifier = Modifier.semantics { heading() },
         )
     }
 }
 
+/** Chip ringkas anak yang sedang diskrining: avatar inisial dan nama. */
 @Composable
-private fun ChildProfileHeaderCard(
+private fun ChildChip(
     name: String,
-    subtitle: String,
-    displayDob: String,
     isInactive: Boolean,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, DividerColor),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .alpha(if (enabled) 1f else 0.5f),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(28.dp)
                     .clip(CircleShape)
                     .background(if (isInactive) InactiveAvatarBackground else SoftMint),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = getInitials(name),
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = if (isInactive) TextSecondary else DeepTeal,
                 )
             }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
-                    )
-                    if (isInactive) {
-                        StatureBadge(text = "Nonaktif")
-                    }
-                }
-
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                )
-
-                Text(
-                    text = "Lahir: $displayDob",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
-                )
+            Text(
+                text = name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            if (isInactive) {
+                StatureBadge(text = "Nonaktif")
             }
         }
     }

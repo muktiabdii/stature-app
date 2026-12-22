@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.stature.app.R
 import com.stature.app.core.ui.theme.DeepTeal
@@ -61,6 +62,10 @@ fun StatureGenderSegmentedControl(
     onGenderSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
     label: String = "Jenis kelamin",
+    labelColor: Color = TextSecondary,
+    height: Dp = 48.dp,
+    contentPadding: Dp = 4.dp,
+    enabled: Boolean = true,
 ) {
     val isMale = selectedGender.equals(MALE, ignoreCase = true)
     val isFemale = selectedGender.equals(FEMALE, ignoreCase = true)
@@ -69,19 +74,43 @@ fun StatureGenderSegmentedControl(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = TextSecondary,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = labelColor,
+            )
+            if (!enabled) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_lock),
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = TextSecondary,
+                    )
+                    Text(
+                        text = "Terkunci",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                    )
+                }
+            }
+        }
 
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(height)
                 .clip(RoundedCornerShape(12.dp))
                 .background(TrackColor)
-                .padding(4.dp),
+                .padding(contentPadding),
         ) {
             val itemWidth = maxWidth / 2
             val pillOffset by animateDpAsState(
@@ -113,13 +142,15 @@ fun StatureGenderSegmentedControl(
                     text = "Laki-laki",
                     iconRes = R.drawable.ic_boy,
                     selected = isMale,
-                    onClick = { onGenderSelected(MALE) },
+                    enabled = enabled,
+                    onClick = { if (enabled) onGenderSelected(MALE) },
                 )
                 GenderOption(
                     text = "Perempuan",
                     iconRes = R.drawable.ic_girl,
                     selected = isFemale,
-                    onClick = { onGenderSelected(FEMALE) },
+                    enabled = enabled,
+                    onClick = { if (enabled) onGenderSelected(FEMALE) },
                 )
             }
         }
@@ -131,6 +162,7 @@ private fun RowScope.GenderOption(
     text: String,
     @DrawableRes iconRes: Int,
     selected: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Box(
@@ -140,6 +172,7 @@ private fun RowScope.GenderOption(
             .clip(RoundedCornerShape(8.dp))
             .selectable(
                 selected = selected,
+                enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.RadioButton,
