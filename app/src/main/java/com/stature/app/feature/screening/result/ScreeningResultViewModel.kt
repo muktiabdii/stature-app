@@ -86,7 +86,7 @@ class ScreeningResultViewModel @Inject constructor(
                     ageMonths = screening.ageMonths,
                     ageText = "${screening.ageMonths} bulan",
                     heightCm = screening.heightCm,
-                    heightCmText = "%.1f cm".format(screening.heightCm),
+                    heightCmText = "%.1f cm".format(Locale.forLanguageTag("id-ID"), screening.heightCm),
                     classification = screening.classification,
                     screenedAtFormatted = screenedAtFormatted,
                     locationSource = screening.locationSource,

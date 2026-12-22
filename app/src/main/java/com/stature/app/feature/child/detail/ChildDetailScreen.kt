@@ -394,7 +394,7 @@ private fun ChildDetailTopBar(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             color = TextPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

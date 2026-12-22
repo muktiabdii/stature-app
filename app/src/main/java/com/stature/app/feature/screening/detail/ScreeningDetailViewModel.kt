@@ -59,6 +59,7 @@ class ScreeningDetailViewModel @Inject constructor(
 
             val child = getChildDetailUseCase(screening.childId).firstOrNull()
             val childName = child?.name ?: "Anak"
+            val isChildInactive = child?.recordStatus.equals("INACTIVE", ignoreCase = true)
 
             val screenedAtFormatted = formatScreenedAt(screening.screenedAt)
             val locationNameText = resolveLocationNameText(
@@ -92,7 +93,7 @@ class ScreeningDetailViewModel @Inject constructor(
                     ageMonths = screening.ageMonths,
                     ageText = "${screening.ageMonths} bulan",
                     heightCm = screening.heightCm,
-                    heightCmText = "%.1f cm".format(screening.heightCm),
+                    heightCmText = "%.1f cm".format(Locale.forLanguageTag("id-ID"), screening.heightCm),
                     classification = screening.classification,
                     screenedAtFormatted = screenedAtFormatted,
                     locationSource = screening.locationSource,
@@ -100,6 +101,8 @@ class ScreeningDetailViewModel @Inject constructor(
                     syncStatusRaw = screening.syncStatus,
                     syncStatusText = syncStatusText,
                     lastSyncError = lastSyncErrorToDisplay,
+                    syncAttemptCount = screening.syncAttemptCount,
+                    isChildInactive = isChildInactive,
                 )
             }
         }
@@ -113,7 +116,7 @@ class ScreeningDetailViewModel @Inject constructor(
     ): String {
         return when (locationSource) {
             "MANUAL" -> if (!manualRegionCode.isNullOrBlank()) resolveRegion3Levels(manualRegionCode) else "Wilayah Manual"
-            "GPS" -> if (latitude != null && longitude != null) "GPS Otomatis (%.4f, %.4f)".format(latitude, longitude) else "GPS Otomatis"
+            "GPS" -> "Lokasi otomatis"
             else -> "Wilayah Manual"
         }
     }
@@ -144,7 +147,7 @@ class ScreeningDetailViewModel @Inject constructor(
         return try {
             val instant = Instant.parse(isoUtc)
             val zdt = instant.atZone(ZoneId.of("Asia/Jakarta"))
-            val formatter = DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm 'WIB'", Locale.forLanguageTag("id-ID"))
+            val formatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH.mm", Locale.forLanguageTag("id-ID"))
             zdt.format(formatter)
         } catch (_: Exception) {
             isoUtc

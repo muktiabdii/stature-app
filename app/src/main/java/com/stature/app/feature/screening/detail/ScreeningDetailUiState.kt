@@ -23,6 +23,8 @@ data class ScreeningDetailUiState(
     val syncStatusRaw: String = "PENDING",
     val syncStatusText: String = "Menunggu dikirim",
     val lastSyncError: String? = null,
+    val syncAttemptCount: Int? = null,
+    val isChildInactive: Boolean = false,
     val isLoading: Boolean = true,
     val isNotFound: Boolean = false,
     val errorMessage: String? = null,

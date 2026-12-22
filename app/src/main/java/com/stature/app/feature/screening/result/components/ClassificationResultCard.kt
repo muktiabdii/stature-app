@@ -1,11 +1,14 @@
 package com.stature.app.feature.screening.result.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -20,110 +23,137 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.stature.app.R
-import com.stature.app.core.ui.theme.LocalStatusColors
 import com.stature.app.domain.model.NutritionalStatus
 
 /**
  * Kartu hasil klasifikasi status gizi stunting.
  *
- * Mengikuti Design System §2.4 & §9.1.
- * Pemetaan warna, ikon, label Indonesia (utama), dan label Inggris (subteks miring).
+ * Sesuai Hi-Fi: warna kartu, ikon, dan teks mengikuti hasil (Normal, Pendek, Sangat pendek,
+ * Tinggi), dengan label "HASIL INFERENSI" di kanan atas, judul besar, dan keterangan singkat.
+ * Warna diambil dari Hi-Fi; ganti dengan token status theme bila sudah tersedia.
  */
 @Composable
 fun ClassificationResultCard(
     classification: NutritionalStatus,
     modifier: Modifier = Modifier,
 ) {
-    val statusColors = LocalStatusColors.current
-    val colorScheme = MaterialTheme.colorScheme
-
-    val (labelIndonesian, labelEnglish, iconRes, containerColor, contentColor) = when (classification) {
-        NutritionalStatus.SEVERELY_STUNTED -> ClassificationCardStyle(
-            labelIndonesian = "Sangat pendek",
-            labelEnglish = "Severely stunted",
-            iconRes = R.drawable.ic_error,
-            containerColor = colorScheme.errorContainer,
-            contentColor = colorScheme.onErrorContainer,
-        )
-        NutritionalStatus.STUNTED -> ClassificationCardStyle(
-            labelIndonesian = "Pendek",
-            labelEnglish = "Stunted",
-            iconRes = R.drawable.ic_error,
-            containerColor = statusColors.warningContainer,
-            contentColor = statusColors.onWarningContainer,
-        )
-        NutritionalStatus.NORMAL -> ClassificationCardStyle(
-            labelIndonesian = "Normal",
-            labelEnglish = "Normal",
-            iconRes = R.drawable.ic_check_circle,
-            containerColor = statusColors.successContainer,
-            contentColor = statusColors.onSuccessContainer,
-        )
-        NutritionalStatus.TALL -> ClassificationCardStyle(
-            labelIndonesian = "Tinggi",
-            labelEnglish = "Tall",
-            iconRes = R.drawable.ic_info,
-            containerColor = statusColors.infoContainer,
-            contentColor = statusColors.onInfoContainer,
-        )
-    }
+    val style = classification.toCardStyle()
 
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = containerColor,
-        modifier = modifier.fillMaxWidth(),
+        color = style.container,
+        border = BorderStroke(1.dp, style.border),
+        modifier = modifier
+            .fillMaxWidth()
+            .clearAndSetSemantics {
+                // Dibaca sebagai satu kalimat oleh pembaca layar.
+                contentDescription = "Hasil inferensi: ${style.title}. ${style.description}"
+            },
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(contentColor.copy(alpha = 0.15f)),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.size(28.dp),
-                    tint = contentColor,
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(style.accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(style.iconRes),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = Color.White,
+                    )
+                }
+                Text(
+                    text = "HASIL INFERENSI",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.8.sp,
+                    color = style.content,
                 )
             }
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = labelIndonesian,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = contentColor,
-                )
-                Text(
-                    text = labelEnglish,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic,
-                    color = contentColor.copy(alpha = 0.8f),
-                )
-            }
+            Spacer(Modifier.height(12.dp))
+
+            Text(
+                text = style.title,
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = style.content,
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            Text(
+                text = style.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = style.content,
+            )
         }
     }
 }
 
 private data class ClassificationCardStyle(
-    val labelIndonesian: String,
-    val labelEnglish: String,
+    val title: String,
+    val description: String,
     val iconRes: Int,
-    val containerColor: Color,
-    val contentColor: Color,
+    val container: Color,
+    val border: Color,
+    val accent: Color,
+    val content: Color,
 )
+
+private fun NutritionalStatus.toCardStyle(): ClassificationCardStyle = when (this) {
+    NutritionalStatus.NORMAL -> ClassificationCardStyle(
+        title = "Normal",
+        description = "Tinggi badan anak sesuai ukuran umum untuk usianya.",
+        iconRes = R.drawable.ic_check_mark,
+        container = Color(0xFFE3F2EC),
+        border = Color(0xFFB8DFD1),
+        accent = Color(0xFF2C6B55),
+        content = Color(0xFF1F4F3F),
+    )
+    NutritionalStatus.STUNTED -> ClassificationCardStyle(
+        title = "Pendek",
+        description = "Tinggi badan anak di bawah ukuran umum untuk usianya.",
+        iconRes = R.drawable.ic_warning_triangle,
+        container = Color(0xFFFCF0DA),
+        border = Color(0xFFF6DCAB),
+        accent = Color(0xFFE8A13B),
+        content = Color(0xFF6B4308),
+    )
+    NutritionalStatus.SEVERELY_STUNTED -> ClassificationCardStyle(
+        title = "Sangat pendek",
+        description = "Tinggi badan anak jauh di bawah ukuran umum untuk usianya.",
+        iconRes = R.drawable.ic_exclamation,
+        container = Color(0xFFFBE6E6),
+        border = Color(0xFFF3C2C2),
+        accent = Color(0xFFB84545),
+        content = Color(0xFF8F2F2F),
+    )
+    NutritionalStatus.TALL -> ClassificationCardStyle(
+        title = "Tinggi",
+        description = "Tinggi badan anak di atas ukuran umum untuk usianya.",
+        iconRes = R.drawable.ic_ruler_measure,
+        container = Color(0xFFE4ECF6),
+        border = Color(0xFFBFD5ED),
+        accent = Color(0xFF4A6E9E),
+        content = Color(0xFF2F4B73),
+    )
+}
