@@ -30,11 +30,14 @@ class AppEntryViewModel @Inject constructor(
     private val syncAdministrativeRegionsUseCase: SyncAdministrativeRegionsUseCase,
     private val administrativeRegionRepository: AdministrativeRegionRepository,
     private val localUserRepository: LocalUserRepository,
+    private val syncScheduler: com.stature.app.data.sync.SyncScheduler,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
     private val _startupState = MutableStateFlow<AppStartupState>(AppStartupState.Loading)
     val startupState: StateFlow<AppStartupState> = _startupState.asStateFlow()
+
+    private var lastForegroundTriggerTimeMs = 0L
 
     init {
         checkStartupState()
@@ -51,6 +54,9 @@ class AppEntryViewModel @Inject constructor(
                 is SessionStatus.Active,
                 is SessionStatus.OfflineGracePeriod,
                 -> {
+                    // Pemulihan sesi: jadwalkan sinkronisasi berkala
+                    syncScheduler.schedulePeriodicSync()
+
                     val consentAccepted = getPrivacyConsentUseCase()
                     if (!consentAccepted) {
                         AppStartupState.RequiresPrivacyConsent
@@ -70,11 +76,31 @@ class AppEntryViewModel @Inject constructor(
                 is SessionStatus.Unauthenticated,
                 is SessionStatus.Expired,
                 -> {
+                    // Sesi tidak valid -> batalkan seluruh background sync
+                    syncScheduler.cancelAllSyncWork()
                     AppStartupState.Unauthenticated
                 }
             }
 
             _startupState.value = newState
+        }
+    }
+
+    /**
+     * Dipanggil saat aplikasi kembali ke foreground (onStart/onResume).
+     * Memicu one-time sync dengan throttling 30 detik agar tidak memicu sync berlebihan
+     * saat recomposition atau konfigurasi berubah.
+     */
+    fun onAppForeground() {
+        val now = System.currentTimeMillis()
+        if (now - lastForegroundTriggerTimeMs < FOREGROUND_THROTTLE_MS) return
+        lastForegroundTriggerTimeMs = now
+
+        viewModelScope.launch(dispatchers.io) {
+            val sessionStatus = checkSessionUseCase()
+            if ((sessionStatus is SessionStatus.Active) || (sessionStatus is SessionStatus.OfflineGracePeriod)) {
+                syncScheduler.triggerOneTimeSync()
+            }
         }
     }
 
@@ -123,6 +149,8 @@ class AppEntryViewModel @Inject constructor(
         return matched != null
     }
 }
+
+private const val FOREGROUND_THROTTLE_MS = 30_000L
 
 /**
  * Tujuan navigasi setelah login berhasil.

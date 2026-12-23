@@ -23,6 +23,7 @@ private const val TAG = "LocalUserRepository"
 internal class LocalUserRepositoryImpl(
     private val localUserDao: LocalUserDao,
     private val regionDao: AdministrativeRegionDao,
+    private val syncScheduler: com.stature.app.data.sync.SyncScheduler,
 ) : LocalUserRepository {
 
     override suspend fun upsertLocalUser(
@@ -74,6 +75,9 @@ internal class LocalUserRepositoryImpl(
 
     override suspend fun deleteLocalUser() {
         localUserDao.deleteAll()
+        // Hapus data pengguna lokal (logout) -> batalkan seluruh background sync
+        // Catatan: Data children, screenings, pending_server_changes TETAP TERSIMPAN (domain-rules.md §1)
+        syncScheduler.cancelAllSyncWork()
     }
 
     override suspend fun getWorkRegionCode(): String? {

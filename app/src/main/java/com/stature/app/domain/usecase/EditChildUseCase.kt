@@ -1,6 +1,7 @@
 package com.stature.app.domain.usecase
 
 import com.stature.app.domain.repository.ChildRepository
+import com.stature.app.domain.sync.SyncTrigger
 import javax.inject.Inject
 
 /**
@@ -8,6 +9,7 @@ import javax.inject.Inject
  */
 class EditChildUseCase @Inject constructor(
     private val childRepository: ChildRepository,
+    private val syncTrigger: SyncTrigger,
 ) {
     suspend operator fun invoke(
         childId: String,
@@ -25,5 +27,6 @@ class EditChildUseCase @Inject constructor(
             address = address,
             updatedByUserId = updatedByUserId,
         )
+        syncTrigger.triggerOneTimeSync()
     }
 }

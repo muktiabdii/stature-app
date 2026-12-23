@@ -80,8 +80,9 @@ object RepositoryModule {
     fun provideLocalUserRepository(
         localUserDao: LocalUserDao,
         regionDao: AdministrativeRegionDao,
+        syncScheduler: com.stature.app.data.sync.SyncScheduler,
     ): LocalUserRepository =
-        LocalUserRepositoryImpl(localUserDao, regionDao)
+        LocalUserRepositoryImpl(localUserDao, regionDao, syncScheduler)
 
     @Provides
     @Singleton

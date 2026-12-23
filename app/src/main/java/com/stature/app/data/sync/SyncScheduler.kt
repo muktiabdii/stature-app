@@ -8,6 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.stature.app.domain.sync.SyncTrigger
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,13 +25,13 @@ private const val DEFAULT_PERIODIC_INTERVAL_MINUTES = 15L
  *
  * Mengatur:
  * 1. Periodic sync (interval minimum 15 menit, `ExistingPeriodicWorkPolicy.KEEP`, constraint `NetworkType.CONNECTED`).
- * 2. One-time sync (manual/triggered sync, `ExistingWorkPolicy.KEEP`, constraint `NetworkType.CONNECTED`).
+ * 2. One-time sync (manual/triggered sync, `ExistingWorkPolicy.APPEND_OR_REPLACE`, constraint `NetworkType.CONNECTED`).
  * 3. Pembatalan periodic sync & one-time sync.
  */
 @Singleton
 class SyncScheduler @Inject constructor(
     private val workManager: WorkManager,
-) {
+) : SyncTrigger {
 
     /**
      * Menjadwalkan sinkronisasi berkala (periodic sync) dengan interval minimum 15 menit
@@ -68,7 +69,7 @@ class SyncScheduler @Inject constructor(
      * atau berjalan, pekerjaan yang sedang aktif tidak membatalkan dirinya sendiri, dan permintaan sync baru
      * akan diantrekan secara aman tanpa membatalkan pekerjaan yang sedang berjalan.
      */
-    fun triggerOneTimeSync() {
+    override fun triggerOneTimeSync() {
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()

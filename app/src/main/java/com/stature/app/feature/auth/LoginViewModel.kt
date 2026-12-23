@@ -37,6 +37,7 @@ import javax.inject.Inject
 class LoginViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
     private val checkSessionUseCase: CheckSessionUseCase,
+    private val syncScheduler: com.stature.app.data.sync.SyncScheduler,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
@@ -98,6 +99,9 @@ class LoginViewModel @Inject constructor(
 
             when (val result = loginUseCase(state.email, state.password)) {
                 is AppResult.Success -> {
+                    // Sesi Nakes aktif -> jadwalkan periodic sync & trigger one-time sync
+                    syncScheduler.schedulePeriodicSync()
+                    syncScheduler.triggerOneTimeSync()
                     _uiState.update { it.copy(isLoading = false, loginSuccess = true) }
                 }
                 is AppResult.Failure -> {

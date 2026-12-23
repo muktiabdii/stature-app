@@ -10,6 +10,7 @@ import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.ChildRepository
 import com.stature.app.domain.repository.LocalUserRepository
 import com.stature.app.domain.repository.ScreeningRepository
+import com.stature.app.domain.sync.SyncTrigger
 import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
@@ -35,6 +36,7 @@ class PerformScreeningUseCase @Inject constructor(
     private val administrativeRegionRepository: AdministrativeRegionRepository,
     private val screeningRepository: ScreeningRepository,
     private val stuntingClassifier: StuntingClassifier,
+    private val syncTrigger: SyncTrigger,
     private val clock: AppClock,
 ) {
 
@@ -194,6 +196,9 @@ class PerformScreeningUseCase @Inject constructor(
         } catch (e: Exception) {
             return AppResult.Failure(PerformScreeningError.SaveFailed(e))
         }
+
+        // Trigger one-time sync di background setelah penyimpanan lokal berhasil
+        syncTrigger.triggerOneTimeSync()
 
         return AppResult.Success(createdScreening)
     }
