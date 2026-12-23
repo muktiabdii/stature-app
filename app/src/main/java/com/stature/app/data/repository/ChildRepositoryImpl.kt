@@ -126,5 +126,21 @@ internal class ChildRepositoryImpl(
     override suspend fun countChildren(): Int {
         return childDao.count()
     }
+
+    override suspend fun markBatchSyncingChildren(childIds: List<String>) {
+        if (childIds.isNotEmpty()) {
+            childDao.markBatchSyncing(childIds)
+        }
+    }
+
+    override suspend fun revertSyncingChildrenToPending(childIds: List<String>) {
+        if (childIds.isNotEmpty()) {
+            childDao.revertSyncingToPending(childIds)
+        }
+    }
+
+    override suspend fun handleChildTemporaryFailure(childId: String) {
+        childDao.handleTemporaryFailure(childId)
+    }
 }
 

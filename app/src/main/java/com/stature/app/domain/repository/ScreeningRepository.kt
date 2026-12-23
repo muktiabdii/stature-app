@@ -120,5 +120,20 @@ interface ScreeningRepository {
      * Jumlah skrining untuk satu profil anak.
      */
     suspend fun countScreeningsByChildId(childId: String): Int
+
+    /**
+     * Ubah status sekumpulan skrining dari PENDING menjadi SYNCING secara atomik.
+     */
+    suspend fun markBatchSyncingScreenings(screeningIds: List<String>)
+
+    /**
+     * Kembalikan status sekumpulan skrining dari SYNCING menjadi PENDING (tanpa menambah sync_attempt_count).
+     */
+    suspend fun revertSyncingScreeningsToPending(screeningIds: List<String>)
+
+    /**
+     * Tangani kegagalan sementara pada satu skrining (jaringan, 5xx, SERVER_ERROR).
+     */
+    suspend fun handleScreeningTemporaryFailure(screeningId: String)
 }
 

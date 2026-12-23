@@ -158,4 +158,48 @@ interface ScreeningDao {
         """
     )
     fun observeAllActiveScreenings(): Flow<List<ScreeningWithChildEntity>>
+
+    /**
+     * Ubah status sekumpulan skrining dari PENDING menjadi SYNCING secara atomik.
+     * Hanya skrining yang masih berstatus PENDING yang diperbarui.
+     */
+    @Query(
+        """
+        UPDATE screenings
+        SET sync_status = 'SYNCING'
+        WHERE screening_id IN (:screeningIds) AND sync_status = 'PENDING'
+        """
+    )
+    suspend fun markBatchSyncing(screeningIds: List<String>)
+
+    /**
+     * Kembalikan status sekumpulan skrining dari SYNCING menjadi PENDING
+     * (tanpa menambah sync_attempt_count). Digunakan untuk penanganan error 401/403.
+     */
+    @Query(
+        """
+        UPDATE screenings
+        SET sync_status = 'PENDING'
+        WHERE screening_id IN (:screeningIds) AND sync_status = 'SYNCING'
+        """
+    )
+    suspend fun revertSyncingToPending(screeningIds: List<String>)
+
+    /**
+     * Tangani kegagalan sementara pada satu skrining (jaringan, 5xx, SERVER_ERROR).
+     *
+     * Menambah sync_attempt_count + 1. Jika attempt_count baru >= 5, set status ke FAILED
+     * dengan last_sync_error = 'RETRY_EXHAUSTED'. Jika < 5, kembalikan status ke PENDING.
+     */
+    @Query(
+        """
+        UPDATE screenings
+        SET
+            sync_attempt_count = sync_attempt_count + 1,
+            sync_status = CASE WHEN (sync_attempt_count + 1) >= 5 THEN 'FAILED' ELSE 'PENDING' END,
+            last_sync_error = CASE WHEN (sync_attempt_count + 1) >= 5 THEN 'RETRY_EXHAUSTED' ELSE last_sync_error END
+        WHERE screening_id = :screeningId
+        """
+    )
+    suspend fun handleTemporaryFailure(screeningId: String)
 }

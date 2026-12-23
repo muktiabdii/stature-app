@@ -239,4 +239,48 @@ interface ChildDao {
     /** Jumlah total profil yang tersimpan. */
     @Query("SELECT COUNT(*) FROM children")
     suspend fun count(): Int
+
+    /**
+     * Ubah status sekumpulan profil dari PENDING menjadi SYNCING secara atomik.
+     * Hanya profil yang masih berstatus PENDING yang diperbarui.
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = 'SYNCING'
+        WHERE child_id IN (:childIds) AND sync_status = 'PENDING'
+        """
+    )
+    suspend fun markBatchSyncing(childIds: List<String>)
+
+    /**
+     * Kembalikan status sekumpulan profil dari SYNCING menjadi PENDING
+     * (tanpa menambah sync_attempt_count). Digunakan untuk penanganan error 401/403.
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = 'PENDING'
+        WHERE child_id IN (:childIds) AND sync_status = 'SYNCING'
+        """
+    )
+    suspend fun revertSyncingToPending(childIds: List<String>)
+
+    /**
+     * Tangani kegagalan sementara pada satu profil (jaringan, 5xx, SERVER_ERROR).
+     *
+     * Menambah sync_attempt_count + 1. Jika attempt_count baru >= 5, set status ke FAILED
+     * dengan last_sync_error = 'RETRY_EXHAUSTED'. Jika < 5, kembalikan status ke PENDING.
+     */
+    @Query(
+        """
+        UPDATE children
+        SET
+            sync_attempt_count = sync_attempt_count + 1,
+            sync_status = CASE WHEN (sync_attempt_count + 1) >= 5 THEN 'FAILED' ELSE 'PENDING' END,
+            last_sync_error = CASE WHEN (sync_attempt_count + 1) >= 5 THEN 'RETRY_EXHAUSTED' ELSE last_sync_error END
+        WHERE child_id = :childId
+        """
+    )
+    suspend fun handleTemporaryFailure(childId: String)
 }

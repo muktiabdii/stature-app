@@ -106,5 +106,21 @@ internal class ScreeningRepositoryImpl(
     override suspend fun countScreeningsByChildId(childId: String): Int {
         return screeningDao.countByChildId(childId)
     }
+
+    override suspend fun markBatchSyncingScreenings(screeningIds: List<String>) {
+        if (screeningIds.isNotEmpty()) {
+            screeningDao.markBatchSyncing(screeningIds)
+        }
+    }
+
+    override suspend fun revertSyncingScreeningsToPending(screeningIds: List<String>) {
+        if (screeningIds.isNotEmpty()) {
+            screeningDao.revertSyncingToPending(screeningIds)
+        }
+    }
+
+    override suspend fun handleScreeningTemporaryFailure(screeningId: String) {
+        screeningDao.handleTemporaryFailure(screeningId)
+    }
 }
 

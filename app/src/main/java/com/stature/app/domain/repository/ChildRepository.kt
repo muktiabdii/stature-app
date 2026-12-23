@@ -141,5 +141,20 @@ interface ChildRepository {
      * Jumlah total profil yang tersimpan.
      */
     suspend fun countChildren(): Int
+
+    /**
+     * Ubah status sekumpulan profil dari PENDING menjadi SYNCING secara atomik.
+     */
+    suspend fun markBatchSyncingChildren(childIds: List<String>)
+
+    /**
+     * Kembalikan status sekumpulan profil dari SYNCING menjadi PENDING (tanpa menambah sync_attempt_count).
+     */
+    suspend fun revertSyncingChildrenToPending(childIds: List<String>)
+
+    /**
+     * Tangani kegagalan sementara pada satu profil (jaringan, 5xx, SERVER_ERROR).
+     */
+    suspend fun handleChildTemporaryFailure(childId: String)
 }
 
