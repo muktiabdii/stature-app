@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.OffWhite
 import com.stature.app.core.ui.theme.SoftMint
@@ -69,7 +69,7 @@ fun HistoryScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = OffWhite,
         topBar = {
-            HistoryTopBar(title = "Riwayat Skrining")
+            StatureTopAppBar(title = "Riwayat Skrining")
         },
     ) { paddingValues ->
         when {
@@ -104,7 +104,9 @@ fun HistoryScreen(
                         }
                     }
 
-                    val today = LocalDate.now(JakartaZone)
+                    val today = uiState.todayDate ?: runCatching {
+                        Instant.now().atZone(JakartaZone).toLocalDate()
+                    }.getOrDefault(LocalDate.now(JakartaZone))
                     // Urutan sudah terbaru lebih dulu, jadi groupBy menjaga urutan bagian.
                     val sections = uiState.screenings.groupBy {
                         sectionLabel(it.screening.screenedAt, today)
@@ -144,26 +146,7 @@ fun HistoryScreen(
     }
 }
 
-@Composable
-private fun HistoryTopBar(title: String) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(OffWhite)
-            .statusBarsPadding()
-            .height(64.dp)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = DeepTeal,
-            modifier = Modifier.semantics { heading() },
-        )
-    }
-}
+
 
 @Composable
 private fun HistoryEmptyContent(errorMessage: String?, modifier: Modifier = Modifier) {

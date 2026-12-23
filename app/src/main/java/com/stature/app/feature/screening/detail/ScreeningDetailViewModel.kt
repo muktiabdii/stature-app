@@ -114,32 +114,18 @@ class ScreeningDetailViewModel @Inject constructor(
         longitude: Double?,
         manualRegionCode: String?,
     ): String {
-        return when (locationSource) {
-            "MANUAL" -> if (!manualRegionCode.isNullOrBlank()) resolveRegion3Levels(manualRegionCode) else "Wilayah Manual"
-            "GPS" -> "Lokasi otomatis"
-            else -> "Wilayah Manual"
+        return when {
+            locationSource.equals("MANUAL", ignoreCase = true) && !manualRegionCode.isNullOrBlank() -> {
+                val region = administrativeRegionRepository.resolveRegionHierarchy(manualRegionCode)
+                "$region (Dipilih manual)"
+            }
+            locationSource.equals("MANUAL", ignoreCase = true) -> {
+                "Dipilih manual"
+            }
+            else -> {
+                "Lokasi GPS"
+            }
         }
-    }
-
-    private suspend fun resolveRegion3Levels(villageCode: String): String {
-        val village = administrativeRegionRepository.getRegionByCode(villageCode) ?: return villageCode
-        val district = village.parentCode?.let { administrativeRegionRepository.getRegionByCode(it) }
-        val regency = district?.parentCode?.let { administrativeRegionRepository.getRegionByCode(it) }
-
-        val villageName = if (village.regionName.startsWith("Kel") || village.regionName.startsWith("Desa")) {
-            village.regionName
-        } else {
-            "Kel. ${village.regionName}"
-        }
-        val districtName = if (district?.regionName?.startsWith("Kec") == true) {
-            district.regionName
-        } else if (district != null) {
-            "Kec. ${district.regionName}"
-        } else null
-        val regencyName = regency?.regionName
-
-        val parts = listOfNotNull(villageName, districtName, regencyName)
-        return if (parts.isNotEmpty()) parts.joinToString(", ") else villageCode
     }
 
     private fun formatScreenedAt(isoUtc: String): String {

@@ -30,6 +30,9 @@ import com.stature.app.core.ui.theme.SuccessStrong
 import com.stature.app.core.ui.theme.WarningBase
 import com.stature.app.core.ui.theme.WarningContainer
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.text.font.FontWeight
+
 /**
  * Tipe banner inline Stature.
  */
@@ -51,8 +54,12 @@ fun StatureBanner(
     modifier: Modifier = Modifier,
     type: StatureBannerType = StatureBannerType.Info,
     @DrawableRes iconRes: Int? = null,
+    title: String? = null,
+    containerColor: Color? = null,
+    contentColor: Color? = null,
+    iconTint: Color? = null,
 ) {
-    val (containerColor, contentColor, iconTint, defaultIcon) = when (type) {
+    val style = when (type) {
         StatureBannerType.Info -> BannerStyle(
             container = InfoContainer,
             content = OnInfoContainer,
@@ -79,28 +86,46 @@ fun StatureBanner(
         )
     }
 
+    val finalContainerColor = containerColor ?: style.container
+    val finalContentColor = contentColor ?: style.content
+    val finalIconTint = iconTint ?: style.iconTint
+    val finalIconRes = iconRes ?: style.icon
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.small)
-            .background(containerColor)
+            .background(finalContainerColor)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Icon(
-            painter = painterResource(iconRes ?: defaultIcon),
+            painter = painterResource(finalIconRes),
             contentDescription = null,
             modifier = Modifier
                 .size(20.dp)
                 .padding(top = 1.dp),
-            tint = iconTint,
+            tint = finalIconTint,
         )
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = contentColor,
-        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (!title.isNullOrBlank()) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = finalContentColor,
+                )
+            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = finalContentColor,
+            )
+        }
     }
 }
 

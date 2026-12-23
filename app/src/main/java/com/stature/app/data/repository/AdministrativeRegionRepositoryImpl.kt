@@ -81,5 +81,27 @@ internal class AdministrativeRegionRepositoryImpl(
     override suspend fun countRegionsByLevel(regionLevel: String): Int {
         return regionDao.getByLevel(RegionLevel.valueOf(regionLevel)).size
     }
+
+    override suspend fun resolveRegionHierarchy(villageCode: String): String {
+        if (villageCode.isBlank()) return ""
+        val village = getRegionByCode(villageCode) ?: return villageCode
+        val district = village.parentCode?.let { getRegionByCode(it) }
+        val regency = district?.parentCode?.let { getRegionByCode(it) }
+
+        val villageName = if (village.regionName.startsWith("Kel") || village.regionName.startsWith("Desa")) {
+            village.regionName
+        } else {
+            "Kel. ${village.regionName}"
+        }
+        val districtName = if (district?.regionName?.startsWith("Kec") == true) {
+            district.regionName
+        } else if (district != null) {
+            "Kec. ${district.regionName}"
+        } else null
+        val regencyName = regency?.regionName
+
+        val parts = listOfNotNull(villageName, districtName, regencyName)
+        return if (parts.isNotEmpty()) parts.joinToString(", ") else villageCode
+    }
 }
 

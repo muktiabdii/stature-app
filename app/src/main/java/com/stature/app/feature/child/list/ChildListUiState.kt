@@ -1,6 +1,7 @@
 package com.stature.app.feature.child.list
 
 import com.stature.app.domain.model.Child
+import java.time.LocalDate
 
 /**
  * Filter status profil anak pada daftar.
@@ -18,6 +19,7 @@ data class ChildListUiState(
     val children: List<Child> = emptyList(),
     val searchQuery: String = "",
     val statusFilter: ChildStatusFilter = ChildStatusFilter.ALL,
+    val todayDate: LocalDate? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
 )

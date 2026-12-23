@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,6 +58,7 @@ import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
 import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.gender.StatureGenderSegmentedControl
+import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.DividerColor
 import com.stature.app.core.ui.theme.OffWhite
@@ -171,7 +171,7 @@ fun ScreeningFormScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = OffWhite,
         topBar = {
-            ScreeningFormTopBar(
+            StatureTopAppBar(
                 title = "Skrining",
                 onBackClick = onBackClick,
             )
@@ -319,38 +319,7 @@ private fun hasLocationPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
 
-/** Top bar Hi-Fi: panah kembali dan judul, tanpa garis pemisah. */
-@Composable
-private fun ScreeningFormTopBar(
-    title: String,
-    onBackClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(OffWhite)
-            .statusBarsPadding()
-            .height(64.dp)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBackClick) {
-            Icon(
-                painter = painterResource(R.drawable.ic_back),
-                contentDescription = "Kembali",
-                tint = TextPrimary,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = TextPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-    }
-}
+
 
 /** Chip ringkas anak yang sedang diskrining: avatar inisial dan nama. */
 @Composable

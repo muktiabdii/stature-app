@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -25,7 +24,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
+import com.stature.app.core.ui.components.banner.StatureBanner
+import com.stature.app.core.ui.components.button.StatureSecondaryButton
 import com.stature.app.core.ui.components.empty.StatureEmptyState
+import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.*
 import com.stature.app.domain.model.Gender
 import com.stature.app.domain.model.NutritionalStatus
@@ -52,7 +54,12 @@ fun ScreeningDetailScreen(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = OffWhite,
-        topBar = { DetailTopBar(onBackClick) },
+        topBar = {
+            StatureTopAppBar(
+                title = "Detail Skrining",
+                onBackClick = onBackClick,
+            )
+        },
         bottomBar = { if (hasData) LockedFooter() },
     ) { padding ->
         when {
@@ -363,37 +370,27 @@ private fun Notice(
     content: Color,
     title: String? = null,
 ) {
-    Surface(
-        shape = CardShape,
-        color = container,
-        border = BorderStroke(1.dp, content.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(12.dp).semantics(mergeDescendants = true) {}) {
-            Glyph(icon, content, 20)
-            Spacer(Modifier.width(10.dp))
-            Column {
-                title?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = content) }
-                Text(message, style = MaterialTheme.typography.labelMedium, color = content)
-            }
-        }
-    }
+    StatureBanner(
+        message = message,
+        title = title,
+        iconRes = icon,
+        containerColor = container,
+        contentColor = content,
+        iconTint = content,
+    )
 }
 
 @Composable
 private fun RetrySection(onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Button(
+        StatureSecondaryButton(
+            text = "Coba Lagi",
+            iconRes = R.drawable.ic_detail_refresh,
+            containerColor = SoftMint,
+            contentColor = DeepTeal,
+            borderColor = TealGreen.copy(alpha = 0.4f),
             onClick = onClick,
-            shape = CardShape,
-            border = BorderStroke(1.dp, TealGreen.copy(alpha = 0.4f)),
-            colors = ButtonDefaults.buttonColors(containerColor = SoftMint, contentColor = DeepTeal),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) {
-            Glyph(R.drawable.ic_detail_refresh, DeepTeal, 18)
-            Spacer(Modifier.width(8.dp))
-            Text("Coba Lagi", style = MaterialTheme.typography.labelLarge)
-        }
+        )
         Spacer(Modifier.height(4.dp))
         Text(
             "Tekan untuk memulai ulang proses pengiriman data.",
@@ -430,26 +427,4 @@ private fun LockedFooter() {
     }
 }
 
-@Composable
-private fun DetailTopBar(onBackClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(OffWhite)
-            .statusBarsPadding()
-            .height(64.dp)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBackClick) {
-            Icon(painterResource(R.drawable.ic_back), contentDescription = "Kembali", tint = TextPrimary)
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            "Detail Skrining",
-            style = MaterialTheme.typography.titleLarge,
-            color = TextPrimary,
-            modifier = Modifier.semantics { heading() },
-        )
-    }
-}
+

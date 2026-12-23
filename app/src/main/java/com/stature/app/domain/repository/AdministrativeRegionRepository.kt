@@ -75,5 +75,13 @@ interface AdministrativeRegionRepository {
      * Jumlah wilayah dengan tingkat tertentu.
      */
     suspend fun countRegionsByLevel(regionLevel: String): Int
+
+    /**
+     * Resolusi hierarki 3 tingkat wilayah (Kelurahan/Desa, Kecamatan, Kab/Kota)
+     * berdasarkan kode desa/kelurahan.
+     * Hasil diformat sebagai "Kel. X, Kec. Y, Z".
+     * Mengembalikan fallback [villageCode] jika data wilayah tidak ditemukan.
+     */
+    suspend fun resolveRegionHierarchy(villageCode: String): String
 }
 

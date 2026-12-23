@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,7 +21,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -54,15 +52,27 @@ import com.stature.app.R
 import com.stature.app.core.ui.components.badge.StatureBadge
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.button.StatureSecondaryButton
 import com.stature.app.core.ui.components.empty.StatureEmptyState
+import com.stature.app.core.ui.components.pill.StatureStatusPill
+import com.stature.app.core.ui.components.topbar.StatureTopAppBar
+import com.stature.app.core.ui.theme.Charcoal
 import com.stature.app.core.ui.theme.DeepTeal
+import com.stature.app.core.ui.theme.DividerColor
 import com.stature.app.core.ui.theme.ErrorContainer
-import com.stature.app.core.ui.theme.OnErrorContainer
-import com.stature.app.core.ui.theme.WarningContainer
-import com.stature.app.core.ui.theme.OnWarningContainer
-import com.stature.app.core.ui.theme.SuccessContainer
-import com.stature.app.core.ui.theme.OnSuccessContainer
 import com.stature.app.core.ui.theme.InfoContainer
+import com.stature.app.core.ui.theme.OffWhite
+import com.stature.app.core.ui.theme.OnErrorContainer
+import com.stature.app.core.ui.theme.OnInfoContainer
+import com.stature.app.core.ui.theme.OnSuccessContainer
+import com.stature.app.core.ui.theme.OnWarningContainer
+import com.stature.app.core.ui.theme.OutlineColor
+import com.stature.app.core.ui.theme.SoftMint
+import com.stature.app.core.ui.theme.SuccessContainer
+import com.stature.app.core.ui.theme.TealGreen
+import com.stature.app.core.ui.theme.TextDisabled
+import com.stature.app.core.ui.theme.TextSecondary
+import com.stature.app.core.ui.theme.WarningContainer
 import com.stature.app.core.ui.theme.OnInfoContainer
 import com.stature.app.core.ui.theme.OffWhite
 import com.stature.app.core.ui.theme.SoftMint
@@ -73,16 +83,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-// Warna yang diambil langsung dari Hi-Fi. Ganti dengan token theme bila sudah ada yang setara.
-private val TextPrimary = Color(0xFF081E26)
-private val DividerColor = Color(0xFFDCE5E3)
-private val ItemDividerColor = Color(0xFFF0F4F3)
-private val DashedBorderColor = Color(0xFFC5D3D0)
-private val OutlineTeal = Color(0xFF267C78)
-private val InactiveAvatarBackground = Color(0xFFE4ECEB)
-private val DisabledButtonBackground = Color(0xFFE3EAE8)
-private val DisabledButtonContent = Color(0xFF9AA8AC)
 
 /**
  * Layar Detail Profil Anak (Child Detail Screen).
@@ -104,7 +104,7 @@ fun ChildDetailScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = OffWhite,
         topBar = {
-            ChildDetailTopBar(
+            StatureTopAppBar(
                 title = uiState.child?.name ?: stringResource(R.string.child_detail_title),
                 onBackClick = onBackClick,
             )
@@ -208,7 +208,7 @@ fun ChildDetailScreen(
                         text = stringResource(R.string.child_detail_history_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.semantics { heading() },
                     )
 
@@ -283,7 +283,12 @@ private fun ChildScreeningHistoryCard(
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
-                StatusPill(sync.label, sync.containerColor, sync.contentColor, sync.iconRes)
+                StatureStatusPill(
+                    label = sync.label,
+                    containerColor = sync.containerColor,
+                    contentColor = sync.contentColor,
+                    iconRes = sync.iconRes,
+                )
             }
 
             Spacer(Modifier.height(8.dp))
@@ -294,7 +299,7 @@ private fun ChildScreeningHistoryCard(
                         text = "%.1f cm".format(Locale.forLanguageTag("id-ID"), screening.heightCm),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.alignByBaseline(),
                     )
                     Spacer(Modifier.width(4.dp))
@@ -321,42 +326,13 @@ private fun ChildScreeningHistoryCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StatusPill(
-                    classification.label,
-                    classification.containerColor,
-                    classification.contentColor,
-                    classification.iconRes,
+                StatureStatusPill(
+                    label = classification.label,
+                    containerColor = classification.containerColor,
+                    contentColor = classification.contentColor,
+                    iconRes = classification.iconRes,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun StatusPill(
-    label: String,
-    containerColor: Color,
-    contentColor: Color,
-    iconRes: Int,
-) {
-    Surface(shape = CircleShape, color = containerColor) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = contentColor,
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = contentColor,
-            )
         }
     }
 }
@@ -387,42 +363,7 @@ private fun formatScreenedAtDate(isoUtc: String): String {
     }
 }
 
-/** Top bar Hi-Fi: panah kembali dan nama anak sebagai judul, tanpa garis pemisah. */
-@Composable
-private fun ChildDetailTopBar(
-    title: String,
-    onBackClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(OffWhite)
-            .statusBarsPadding()
-            .height(64.dp)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBackClick) {
-            Icon(
-                painter = painterResource(R.drawable.ic_back),
-                contentDescription = "Kembali",
-                tint = TextPrimary,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-        )
-    }
-}
+
 
 /** Avatar inisial, nama, serta umur dan jenis kelamin; semuanya rata tengah. */
 @Composable
@@ -439,7 +380,7 @@ private fun ProfileHeader(
             modifier = Modifier
                 .size(72.dp)
                 .clip(CircleShape)
-                .background(if (isInactive) InactiveAvatarBackground else SoftMint),
+                .background(if (isInactive) MaterialTheme.colorScheme.surfaceVariant else SoftMint),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -456,7 +397,7 @@ private fun ProfileHeader(
             text = name,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
 
@@ -498,7 +439,7 @@ private fun DetailItem(
             text = value,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Normal,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -509,7 +450,7 @@ private fun ItemDivider() {
         modifier = Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(ItemDividerColor),
+            .background(DividerColor),
     )
 }
 
@@ -527,8 +468,8 @@ private fun StartScreeningButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = DeepTeal,
             contentColor = Color.White,
-            disabledContainerColor = DisabledButtonBackground,
-            disabledContentColor = DisabledButtonContent,
+            disabledContainerColor = MaterialTheme.colorScheme.outlineVariant,
+            disabledContentColor = TextDisabled,
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -551,27 +492,11 @@ private fun StartScreeningButton(
 /** Tombol outline "Ubah Data" dengan ikon pensil. */
 @Composable
 private fun EditDataButton(onClick: () -> Unit) {
-    OutlinedButton(
+    StatureSecondaryButton(
+        text = "Ubah Data",
+        iconRes = R.drawable.ic_edit,
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, OutlineTeal),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = DeepTeal),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp),
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_edit),
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = "Ubah Data",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
+    )
 }
 
 /** Keadaan kosong riwayat: kartu garis putus-putus dengan ikon, judul, dan petunjuk. */
@@ -585,7 +510,7 @@ private fun EmptyScreeningHistory(modifier: Modifier = Modifier) {
             .drawBehind {
                 val strokeWidth = 1.dp.toPx()
                 drawRoundRect(
-                    color = DashedBorderColor,
+                    color = OutlineColor,
                     topLeft = Offset(strokeWidth / 2, strokeWidth / 2),
                     size = Size(size.width - strokeWidth, size.height - strokeWidth),
                     cornerRadius = CornerRadius(12.dp.toPx()),
@@ -621,7 +546,7 @@ private fun EmptyScreeningHistory(modifier: Modifier = Modifier) {
             text = "Belum ada skrining untuk anak ini.",
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Bold,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
 

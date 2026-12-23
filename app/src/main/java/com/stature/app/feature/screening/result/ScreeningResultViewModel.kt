@@ -105,40 +105,17 @@ class ScreeningResultViewModel @Inject constructor(
         manualRegionCode: String?,
     ): String {
         return when {
-            locationSource == "MANUAL" && !manualRegionCode.isNullOrBlank() -> {
-                resolveRegion3Levels(manualRegionCode)
+            locationSource.equals("MANUAL", ignoreCase = true) && !manualRegionCode.isNullOrBlank() -> {
+                val region = administrativeRegionRepository.resolveRegionHierarchy(manualRegionCode)
+                "$region (Dipilih manual)"
             }
-            locationSource == "GPS" && latitude != null && longitude != null -> {
-                "GPS Otomatis (%.4f, %.4f)".format(latitude, longitude)
-            }
-            locationSource == "GPS" -> {
-                "GPS Otomatis"
+            locationSource.equals("MANUAL", ignoreCase = true) -> {
+                "Dipilih manual"
             }
             else -> {
-                "Wilayah Manual"
+                "Lokasi GPS"
             }
         }
-    }
-
-    private suspend fun resolveRegion3Levels(villageCode: String): String {
-        val village = administrativeRegionRepository.getRegionByCode(villageCode) ?: return villageCode
-        val district = village.parentCode?.let { administrativeRegionRepository.getRegionByCode(it) }
-        val regency = district?.parentCode?.let { administrativeRegionRepository.getRegionByCode(it) }
-
-        val villageName = if (village.regionName.startsWith("Kel") || village.regionName.startsWith("Desa")) {
-            village.regionName
-        } else {
-            "Kel. ${village.regionName}"
-        }
-        val districtName = if (district?.regionName?.startsWith("Kec") == true) {
-            district.regionName
-        } else if (district != null) {
-            "Kec. ${district.regionName}"
-        } else null
-        val regencyName = regency?.regionName
-
-        val parts = listOfNotNull(villageName, districtName, regencyName)
-        return if (parts.isNotEmpty()) parts.joinToString(", ") else villageCode
     }
 
     private fun formatScreenedAt(isoUtc: String): String {

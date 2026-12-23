@@ -22,8 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -37,9 +35,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
+import com.stature.app.core.common.util.DateTimeUtils
 import com.stature.app.core.ui.components.badge.StatureBadge
 import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.search.StatureSearchBar
+import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.Charcoal
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.OffWhite
@@ -48,8 +48,6 @@ import com.stature.app.core.ui.theme.TextDisabled
 import com.stature.app.core.ui.theme.TextSecondary
 import com.stature.app.core.ui.theme.WarmOrange
 import com.stature.app.domain.model.Child
-import java.time.LocalDate
-import java.time.Period
 
 /**
  * Layar Daftar Profil Anak (Child List Screen).
@@ -70,17 +68,8 @@ fun ChildListScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = OffWhite,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.child_list_title),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = OffWhite,
-                    scrolledContainerColor = OffWhite,
-                ),
+            StatureTopAppBar(
+                title = stringResource(R.string.child_list_title),
             )
         },
         floatingActionButton = {
@@ -170,6 +159,7 @@ fun ChildListScreen(
                                 items(uiState.children, key = { it.childId }) { child ->
                                     ChildListItemCard(
                                         child = child,
+                                        todayDate = uiState.todayDate,
                                         onClick = { onChildClick(child.childId) },
                                     )
                                 }
@@ -250,13 +240,14 @@ private fun ChildListLoadingSkeleton(modifier: Modifier = Modifier) {
 @Composable
 private fun ChildListItemCard(
     child: Child,
+    todayDate: java.time.LocalDate?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isInactive = child.recordStatus.equals("INACTIVE", ignoreCase = true)
     val isMale = child.gender.name == "MALE"
     val initials = getInitials(child.name)
-    val ageText = calculateAgeText(child.dateOfBirth)
+    val ageText = todayDate?.let { DateTimeUtils.calculateAgeText(child.dateOfBirth, it) } ?: "-"
     val genderText = if (isMale) "Laki-laki" else "Perempuan"
 
     val cardContainerColor = if (isInactive) OffWhite else MaterialTheme.colorScheme.surface
@@ -336,20 +327,4 @@ private fun getInitials(name: String): String {
     }
 }
 
-private fun calculateAgeText(dobString: String): String {
-    return try {
-        val dob = LocalDate.parse(dobString)
-        val today = LocalDate.now()
-        val period = Period.between(dob, today)
-        val years = period.years
-        val months = period.months
-        when {
-            years > 0 && months > 0 -> "$years tahun $months bulan"
-            years > 0 -> "$years tahun"
-            months > 0 -> "$months bulan"
-            else -> "0 bulan"
-        }
-    } catch (_: Exception) {
-        "-"
-    }
-}
+

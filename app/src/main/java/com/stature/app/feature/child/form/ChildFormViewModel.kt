@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.clock.AppClock
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
+import com.stature.app.core.common.util.DateTimeUtils
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.LocalUserRepository
 import com.stature.app.domain.usecase.CreateChildUseCase
@@ -19,10 +20,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.Period
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -57,30 +55,9 @@ class ChildFormViewModel @Inject constructor(
         viewModelScope.launch(dispatchers.io) {
             val user = localUserRepository.getLocalUser()
             val regionCode = user?.workRegionCode ?: return@launch
-            val hierarchy = resolveRegion3Levels(regionCode)
+            val hierarchy = administrativeRegionRepository.resolveRegionHierarchy(regionCode)
             _uiState.update { it.copy(workRegionText = hierarchy) }
         }
-    }
-
-    private suspend fun resolveRegion3Levels(villageCode: String): String {
-        val village = administrativeRegionRepository.getRegionByCode(villageCode) ?: return villageCode
-        val district = village.parentCode?.let { administrativeRegionRepository.getRegionByCode(it) }
-        val regency = district?.parentCode?.let { administrativeRegionRepository.getRegionByCode(it) }
-
-        val villageName = if (village.regionName.startsWith("Kel") || village.regionName.startsWith("Desa")) {
-            village.regionName
-        } else {
-            "Kel. ${village.regionName}"
-        }
-        val districtName = if (district?.regionName?.startsWith("Kec") == true) {
-            district.regionName
-        } else if (district != null) {
-            "Kec. ${district.regionName}"
-        } else null
-        val regencyName = regency?.regionName
-
-        val parts = listOfNotNull(villageName, districtName, regencyName)
-        return if (parts.isNotEmpty()) parts.joinToString(", ") else villageCode
     }
 
     private fun loadChildForEdit(childId: String) {
@@ -94,8 +71,8 @@ class ChildFormViewModel @Inject constructor(
                             isLoading = false,
                             name = child.name,
                             dateOfBirth = child.dateOfBirth,
-                            displayDateOfBirth = formatIndonesianDate(child.dateOfBirth),
-                            ageText = calculateAgeText(child.dateOfBirth),
+                            displayDateOfBirth = DateTimeUtils.formatIndonesianDate(child.dateOfBirth),
+                            ageText = DateTimeUtils.calculateAgeText(child.dateOfBirth, clock),
                             gender = child.gender.name,
                             address = child.address,
                         )
@@ -121,8 +98,8 @@ class ChildFormViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 dateOfBirth = dob,
-                displayDateOfBirth = formatIndonesianDate(dob),
-                ageText = calculateAgeText(dob),
+                displayDateOfBirth = DateTimeUtils.formatIndonesianDate(dob),
+                ageText = DateTimeUtils.calculateAgeText(dob, clock),
                 dobError = null,
             )
         }
@@ -134,38 +111,6 @@ class ChildFormViewModel @Inject constructor(
 
     fun onAddressChanged(address: String) {
         _uiState.update { it.copy(address = address, addressError = null) }
-    }
-
-    private fun formatIndonesianDate(isoDate: String): String {
-        if (isoDate.isBlank()) return ""
-        return try {
-            val date = LocalDate.parse(isoDate)
-            val formatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("id-ID"))
-            date.format(formatter)
-        } catch (_: Exception) {
-            isoDate
-        }
-    }
-
-    private fun calculateAgeText(dobString: String): String? {
-        if (dobString.isBlank()) return null
-        return try {
-            val dob = LocalDate.parse(dobString)
-            val today = clock.now().atZone(ZoneId.systemDefault()).toLocalDate()
-            if (dob.isAfter(today)) return null
-
-            val period = Period.between(dob, today)
-            val years = period.years
-            val months = period.months
-
-            when {
-                years > 0 && months > 0 -> "$years tahun $months bulan"
-                years > 0 -> "$years tahun"
-                else -> "$months bulan"
-            }
-        } catch (_: Exception) {
-            null
-        }
     }
 
     fun saveChild() {
@@ -209,10 +154,20 @@ class ChildFormViewModel @Inject constructor(
         viewModelScope.launch(dispatchers.io) {
             try {
                 val startTime = System.currentTimeMillis()
-                _uiState.update { it.copy(isSaving = true, errorMessage = null) }
                 val localUser = localUserRepository.getLocalUser()
-                val userId = localUser?.userId ?: "system"
-                val regionCode = localUser?.workRegionCode ?: "3573010001"
+                if (localUser == null) {
+                    _uiState.update {
+                        it.copy(
+                            isSaving = false,
+                            errorMessage = "Sesi pengguna tidak ditemukan. Silakan masuk kembali.",
+                        )
+                    }
+                    return@launch
+                }
+
+                _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+                val userId = localUser.userId
+                val regionCode = localUser.workRegionCode
 
                 if (isEditMode && childIdArg != null) {
                     editChildUseCase(

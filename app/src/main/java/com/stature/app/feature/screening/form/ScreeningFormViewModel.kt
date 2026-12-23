@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.clock.AppClock
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.core.common.result.AppResult
+import com.stature.app.core.common.util.DateTimeUtils
 import com.stature.app.domain.location.LocationError
 import com.stature.app.domain.location.LocationProvider
 import com.stature.app.domain.repository.AdministrativeRegionRepository
@@ -26,8 +27,6 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.Period
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -124,7 +123,7 @@ class ScreeningFormViewModel @Inject constructor(
 
             val workRegionCode = user?.workRegionCode.orEmpty()
             val workRegionText = if (workRegionCode.isNotBlank()) {
-                resolveRegion3Levels(workRegionCode)
+                administrativeRegionRepository.resolveRegionHierarchy(workRegionCode)
             } else {
                 ""
             }
@@ -135,7 +134,7 @@ class ScreeningFormViewModel @Inject constructor(
                     childName = child.name,
                     gender = child.gender,
                     dateOfBirthIso = child.dateOfBirth,
-                    displayDateOfBirth = formatIndonesianDate(child.dateOfBirth),
+                    displayDateOfBirth = DateTimeUtils.formatIndonesianDate(child.dateOfBirth),
                     ageMonths = ageMonths,
                     ageText = ageText,
                     isChildInactive = child.recordStatus != "ACTIVE",
@@ -217,10 +216,6 @@ class ScreeningFormViewModel @Inject constructor(
         onAgeInputChanged((current - 1).coerceAtLeast(MIN_AGE_MONTHS).toString())
     }
 
-    fun onGenderChanged(gender: String) {
-        _extras.update { it.copy(genderInput = gender) }
-    }
-
     private fun ageErrorFor(digits: String): String? {
         val months = digits.toIntOrNull() ?: return null
         return if (months in MIN_AGE_MONTHS..MAX_AGE_MONTHS) null else AGE_RANGE_ERROR
@@ -263,10 +258,6 @@ class ScreeningFormViewModel @Inject constructor(
     fun onRetryCalculation() {
         _extras.update { it.copy(showCalculationErrorDialog = false) }
         submitScreening()
-    }
-
-    fun onLocationModeChanged(mode: LocationMode) {
-        _uiState.update { it.copy(locationMode = mode) }
     }
 
     fun onDismissHeightWarningDialog() {
@@ -430,38 +421,6 @@ class ScreeningFormViewModel @Inject constructor(
                     }
                 }
             }
-        }
-    }
-
-    private suspend fun resolveRegion3Levels(villageCode: String): String {
-        val village = administrativeRegionRepository.getRegionByCode(villageCode) ?: return villageCode
-        val district = village.parentCode?.let { administrativeRegionRepository.getRegionByCode(it) }
-        val regency = district?.parentCode?.let { administrativeRegionRepository.getRegionByCode(it) }
-
-        val villageName = if (village.regionName.startsWith("Kel") || village.regionName.startsWith("Desa")) {
-            village.regionName
-        } else {
-            "Kel. ${village.regionName}"
-        }
-        val districtName = if (district?.regionName?.startsWith("Kec") == true) {
-            district.regionName
-        } else if (district != null) {
-            "Kec. ${district.regionName}"
-        } else null
-        val regencyName = regency?.regionName
-
-        val parts = listOfNotNull(villageName, districtName, regencyName)
-        return if (parts.isNotEmpty()) parts.joinToString(", ") else villageCode
-    }
-
-    private fun formatIndonesianDate(isoDate: String): String {
-        if (isoDate.isBlank()) return ""
-        return try {
-            val date = LocalDate.parse(isoDate)
-            val formatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("id-ID"))
-            date.format(formatter)
-        } catch (_: Exception) {
-            isoDate
         }
     }
 }

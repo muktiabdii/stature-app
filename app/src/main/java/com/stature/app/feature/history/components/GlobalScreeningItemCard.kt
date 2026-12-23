@@ -10,11 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stature.app.R
+import com.stature.app.core.ui.components.pill.StatureStatusPill
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.DividerColor
 import com.stature.app.core.ui.theme.ErrorContainer
@@ -150,25 +148,12 @@ fun GlobalScreeningItemCard(
 
 @Composable
 private fun StatusPill(style: PillStyle) {
-    Surface(shape = CircleShape, color = style.containerColor) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Icon(
-                painter = painterResource(style.iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = style.contentColor,
-            )
-            Text(
-                text = style.label,
-                style = MaterialTheme.typography.labelMedium,
-                color = style.contentColor,
-            )
-        }
-    }
+    StatureStatusPill(
+        label = style.label,
+        containerColor = style.containerColor,
+        contentColor = style.contentColor,
+        iconRes = style.iconRes,
+    )
 }
 
 private data class PillStyle(

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,8 +42,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -55,21 +52,15 @@ import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
 import com.stature.app.core.ui.components.gender.StatureGenderSegmentedControl
 import com.stature.app.core.ui.components.textfield.StatureTextField
+import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.DeepTeal
+import com.stature.app.core.ui.theme.DividerColor
 import com.stature.app.core.ui.theme.ErrorStrong
 import com.stature.app.core.ui.theme.OffWhite
 import com.stature.app.core.ui.theme.OutlineColor
 import com.stature.app.core.ui.theme.TextDisabled
 import com.stature.app.core.ui.theme.TextSecondary
-
-// Warna yang diambil langsung dari Hi-Fi. Jika sudah ada token yang setara di theme,
-// ganti konstanta ini dengan token tersebut.
-private val TextPrimary = Color(0xFF263B43)
-private val DividerColor = Color(0xFFDCE5E3)
-private val RegionBackground = Color(0xFFECF1EF)
-private val SnackbarBackground = Color(0xFF263B43)
-private val SnackbarCheck = Color(0xFFF2A65A)
-private val SnackbarAction = Color(0xFFD0D7D7)
+import com.stature.app.core.ui.theme.WarmOrange
 
 /**
  * Layar Form Tambah dan Ubah Data Anak (Child Form Screen).
@@ -113,13 +104,13 @@ fun ChildFormScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = OffWhite,
         topBar = {
-            ChildFormTopBar(
+            StatureTopAppBar(
                 title = if (uiState.isEditMode) {
                     stringResource(R.string.child_form_edit_title)
                 } else {
                     stringResource(R.string.child_form_add_title)
                 },
-                onBackClick = onBackClick,
+                onBackClick = onBackClick
             )
         },
         bottomBar = {
@@ -272,44 +263,7 @@ private fun Divider() {
     )
 }
 
-/** Top bar sesuai Hi-Fi: panah kembali, judul tebal, dan garis pemisah di bawahnya. */
-@Composable
-private fun ChildFormTopBar(
-    title: String,
-    onBackClick: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(OffWhite),
-    ) {
-        Row(
-            modifier = Modifier
-                .statusBarsPadding()
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBackClick) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_back),
-                    contentDescription = "Kembali",
-                    tint = TextPrimary,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
-        Divider()
-    }
-}
+
 
 /**
  * Field tanggal lahir read-only. Saat terisi menampilkan tanggal tebal dengan umur
@@ -361,7 +315,7 @@ private fun ChildDateField(
                             text = dateText,
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Medium,
-                            color = TextPrimary,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         if (!ageText.isNullOrBlank()) {
                             Text(
@@ -446,7 +400,7 @@ private fun LockedRegionField(
 
         Surface(
             shape = RoundedCornerShape(8.dp),
-            color = RegionBackground,
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
             border = BorderStroke(1.dp, DividerColor),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -460,14 +414,14 @@ private fun LockedRegionField(
                     modifier = Modifier
                         .padding(top = 1.dp)
                         .size(18.dp),
-                    tint = TextPrimary,
+                    tint = MaterialTheme.colorScheme.onSurface,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = regionText,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = "Sesuai wilayah kerja Anda.",
@@ -485,7 +439,7 @@ private fun LockedRegionField(
 private fun ChildFormSnackbar(data: SnackbarData) {
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = SnackbarBackground,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
@@ -500,7 +454,7 @@ private fun ChildFormSnackbar(data: SnackbarData) {
                 painter = painterResource(R.drawable.ic_check_circle),
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
-                tint = SnackbarCheck,
+                tint = WarmOrange,
             )
             Spacer(Modifier.width(12.dp))
             Text(
@@ -514,7 +468,7 @@ private fun ChildFormSnackbar(data: SnackbarData) {
                     text = action,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = SnackbarAction,
+                    color = MaterialTheme.colorScheme.outlineVariant,
                     modifier = Modifier
                         .clickable { data.dismiss() }
                         .padding(start = 12.dp, top = 4.dp, bottom = 4.dp),

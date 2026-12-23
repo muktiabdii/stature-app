@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.stature.app.R
+import com.stature.app.core.ui.components.pill.StatureStatusPill
 import com.stature.app.core.ui.theme.DividerColor
 import com.stature.app.core.ui.theme.TextSecondary
 
@@ -157,25 +157,10 @@ private fun syncHelperText(syncStatusRaw: String): String = when (syncStatusRaw)
 @Composable
 private fun SyncStatusChip(syncStatusRaw: String) {
     val style = syncChipStyle(syncStatusRaw)
-    Row(
-        modifier = Modifier
-            .height(26.dp)
-            .background(style.container, CircleShape)
-            .padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            painter = painterResource(style.iconRes),
-            contentDescription = null,
-            modifier = Modifier.size(14.dp),
-            tint = style.content,
-        )
-        Text(
-            text = style.label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Medium,
-            color = style.content,
-        )
-    }
+    StatureStatusPill(
+        label = style.label,
+        containerColor = style.container,
+        contentColor = style.content,
+        iconRes = style.iconRes,
+    )
 }
