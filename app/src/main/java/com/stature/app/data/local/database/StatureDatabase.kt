@@ -36,7 +36,7 @@ import com.stature.app.data.local.entity.SyncStateEntity
         SyncStateEntity::class,
         PendingServerChangeEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(RoomTypeConverters::class)

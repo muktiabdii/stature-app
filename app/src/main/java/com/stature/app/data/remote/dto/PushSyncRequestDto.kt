@@ -23,6 +23,7 @@ data class PushChildDto(
     @SerialName("date_of_birth") val dateOfBirth: String,
     @SerialName("gender") val gender: String,
     @SerialName("address") val address: String,
+    @SerialName("base_version") val baseVersion: Long? = null,
 )
 
 @Serializable

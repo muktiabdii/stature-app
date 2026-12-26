@@ -1,7 +1,37 @@
 package com.stature.app.domain.repository
 
 import com.stature.app.domain.model.Child
+import com.stature.app.domain.model.PendingServerChange
 import kotlinx.coroutines.flow.Flow
+
+/**
+ * Hasil eksplisit operasi penyimpanan snapshot konflik.
+ */
+enum class SaveConflictResult {
+    SUCCESS,
+    REJECTED,
+    CHILD_NOT_FOUND,
+}
+
+/**
+ * Hasil eksplisit dari operasi penyelesaian konflik OCC.
+ */
+sealed class ResolveConflictResult {
+    /** Penyelesaian konflik berhasil dieksekusi. */
+    object Success : ResolveConflictResult()
+
+    /** Profil anak lokal tidak ditemukan di database. */
+    object ChildNotFound : ResolveConflictResult()
+
+    /** Profil anak lokal sedang tidak berstatus CONFLICT. */
+    object NotInConflict : ResolveConflictResult()
+
+    /** Snapshot server tidak ditemukan di pending_server_changes. */
+    object SnapshotNotFound : ResolveConflictResult()
+
+    /** Snapshot server tidak valid (serverVersion null atau <= 0). */
+    data class InvalidSnapshot(val reason: String) : ResolveConflictResult()
+}
 
 /**
  * Repository untuk akses data profil anak (Child).
@@ -26,6 +56,7 @@ interface ChildRepository {
      * - updated_at = sekarang
      * - created_by_user_id = ID pengguna aktif
      * - assigned_region_code = dari work_region_code pengguna aktif
+     * - server_version = 0L
      *
      * Caller menyediakan: name, dateOfBirth, gender, address.
      */
@@ -46,6 +77,7 @@ interface ChildRepository {
      * - updated_by_user_id = ID pengguna aktif
      * - sync_status = PENDING
      * - pending_change_id = UUID baru
+     * - server_version dipertahankan sesuai nilai sebelumnya (termasuk null)
      *
      * Hanya field: name, dateOfBirth, gender, address yang dapat diedit.
      * record_status ditentukan server.
@@ -99,10 +131,65 @@ interface ChildRepository {
      * Mengatur:
      * - sync_status = SYNCED
      * - synced_at = timestamp
+     * - server_version = versi positif dari server (wajib > 0)
      * - pending_change_id = NULL
      * - last_sync_error = NULL
      */
-    suspend fun markChildSynced(childId: String, syncedAt: String)
+    suspend fun markChildSynced(
+        childId: String,
+        syncedAt: String,
+        serverVersion: Long,
+    )
+
+    /**
+     * Tandai profil sebagai konflik (CONFLICT).
+     *
+     * Mengatur:
+     * - sync_status = CONFLICT
+     * - last_sync_error = error code
+     * - data profil lokal & pending_change_id dipertahankan
+     */
+    suspend fun markChildConflict(childId: String, errorCode: String)
+
+    /**
+     * Simpan snapshot konflik server dan ubah status profil anak menjadi CONFLICT
+     * secara atomik dalam satu transaksi Room.
+     *
+     * Mengembalikan [SaveConflictResult] secara eksplisit:
+     * - SUCCESS: Snapshot valid dan berhasil disimpan, profil anak diubah menjadi CONFLICT.
+     * - REJECTED: Snapshot ditolak (serverVersion null/<=0 atau lebih tua dari snapshot eksisting).
+     * - CHILD_NOT_FOUND: Profil anak lokal tidak ditemukan di database.
+     */
+    suspend fun saveConflictSnapshotAndMarkConflict(
+        snapshot: PendingServerChange,
+        errorCode: String,
+    ): SaveConflictResult
+
+    /**
+     * Selesaikan konflik OCC dengan menerapkan data snapshot dari server (Opsi A).
+     *
+     * Mengatur:
+     * - Data profil lokal diperbarui dengan data server.
+     * - sync_status = SYNCED
+     * - server_version = snapshot.serverVersion
+     * - pending_change_id = NULL
+     * - last_sync_error = NULL
+     * - Snapshot di pending_server_changes dihapus.
+     */
+    suspend fun resolveConflictUseServerData(childId: String): ResolveConflictResult
+
+    /**
+     * Selesaikan konflik OCC dengan mempertahankan data editan lokal Nakes (Opsi B).
+     *
+     * Mengatur:
+     * - Data profil editan lokal Nakes dipertahankan.
+     * - server_version = snapshot.serverVersion (base_version baru untuk push berikutnya)
+     * - pending_change_id = UUID baru
+     * - sync_status = PENDING
+     * - last_sync_error = NULL
+     * - Snapshot di pending_server_changes dihapus.
+     */
+    suspend fun resolveConflictReapplyLocalData(childId: String): ResolveConflictResult
 
     /**
      * Tandai profil sebagai gagal sinkronisasi.

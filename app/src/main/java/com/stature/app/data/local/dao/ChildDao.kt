@@ -49,9 +49,10 @@ interface ChildDao {
     suspend fun upsert(child: ChildEntity)
 
     /**
-     * Perbarui seluruh baris profil. */
+     * Perbarui seluruh baris profil. Mengembalikan jumlah baris yang terpengaruh (harus 1).
+     */
     @Update
-    suspend fun update(child: ChildEntity)
+    suspend fun update(child: ChildEntity): Int
 
     /**
      * Baca profil, terapkan perubahan data profil dan kolom sinkronisasi,
@@ -150,16 +151,35 @@ interface ChildDao {
 
     // --- Pembaruan kolom sinkronisasi (targeted updates) ---
 
-    /** Perbarui status sinkronisasi dan waktu tersinkronisasi. */
+    /** Perbarui status sinkronisasi, server_version, dan waktu tersinkronisasi. */
     @Query(
         """
         UPDATE children
-        SET sync_status = :syncStatus, synced_at = :syncedAt, last_sync_error = NULL,
-            pending_change_id = NULL
+        SET sync_status = :syncStatus, synced_at = :syncedAt,
+            server_version = :serverVersion,
+            last_sync_error = NULL, pending_change_id = NULL
         WHERE child_id = :childId
         """
     )
-    suspend fun markSynced(childId: String, syncStatus: SyncStatus, syncedAt: String)
+    suspend fun markSynced(
+        childId: String,
+        syncStatus: SyncStatus,
+        syncedAt: String,
+        serverVersion: Long,
+    )
+
+    /**
+     * Tandai profil sebagai konflik (CONFLICT).
+     * Data lokal dan pending_change_id tetap dipertahankan.
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = 'CONFLICT', last_sync_error = :errorCode
+        WHERE child_id = :childId
+        """
+    )
+    suspend fun markChildConflict(childId: String, errorCode: String)
 
     /**
      * Tandai profil sebagai gagal sinkronisasi.

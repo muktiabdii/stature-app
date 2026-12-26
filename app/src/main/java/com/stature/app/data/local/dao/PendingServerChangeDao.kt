@@ -2,6 +2,7 @@ package com.stature.app.data.local.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Upsert
 import com.stature.app.data.local.entity.PendingServerChangeEntity
 
@@ -28,6 +29,56 @@ interface PendingServerChangeDao {
      */
     @Upsert
     suspend fun upsert(change: PendingServerChangeEntity)
+
+    /**
+     * Simpan atau perbarui perubahan server dengan perlindungan snapshot.
+     * Mengembalikan true jika snapshot valid (> 0) dan berhasil disimpan, false jika ditolak.
+     *
+     * Rules:
+     * 1. Snapshot wajib memiliki serverVersion positif (> 0). Null atau <= 0 ditolak.
+     * 2. Snapshot baru dengan versi lebih tinggi (> versi lama) menggantikan snapshot lama.
+     * 3. Snapshot baru dengan versi lebih rendah (< versi lama) ditolak.
+     * 4. Versi sama (newVer == existingVer):
+     *    - Konten server identik -> replay idempoten, diterima (return true).
+     *    - Konten server berbeda -> ditolak (return false), pertahankan snapshot existing.
+     */
+    @Transaction
+    suspend fun upsertWithSnapshotProtection(change: PendingServerChangeEntity): Boolean {
+        val newVer = change.serverVersion
+        if ((newVer == null) || (newVer <= 0L)) {
+            return false
+        }
+
+        val existing = getByChildId(change.childId)
+        if (existing == null) {
+            upsert(change)
+            return true
+        }
+
+        val existingVer = existing.serverVersion
+        if (existingVer == null || newVer > existingVer) {
+            upsert(change)
+            return true
+        }
+
+        if (newVer == existingVer) {
+            // Replay idempoten jika seluruh field konten server identik
+            return change.hasSameContent(existing)
+        }
+
+        return false
+    }
+
+    private fun PendingServerChangeEntity.hasSameContent(other: PendingServerChangeEntity): Boolean {
+        return childId == other.childId &&
+            name == other.name &&
+            dateOfBirth == other.dateOfBirth &&
+            gender == other.gender &&
+            address == other.address &&
+            recordStatus == other.recordStatus &&
+            serverUpdatedAt == other.serverUpdatedAt &&
+            serverVersion == other.serverVersion
+    }
 
     /** Ambil perubahan server yang tertunda untuk satu profil, atau null jika tidak ada. */
     @Query("SELECT * FROM pending_server_changes WHERE child_id = :childId")

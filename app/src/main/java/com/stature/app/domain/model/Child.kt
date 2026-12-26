@@ -29,4 +29,5 @@ data class Child(
     val lastSyncError: String?,
     val syncedAt: String?,
     val pendingChangeId: String?,
+    val serverVersion: Long? = null,
 )

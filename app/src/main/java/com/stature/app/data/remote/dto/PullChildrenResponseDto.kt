@@ -24,4 +24,5 @@ data class PullChildDto(
     @SerialName("address") val address: String,
     @SerialName("record_status") val recordStatus: String,
     @SerialName("updated_at") val updatedAt: String,
+    @SerialName("server_version") val serverVersion: Long,
 )

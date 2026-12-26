@@ -20,4 +20,5 @@ data class PendingServerChange(
     val recordStatus: String, // "ACTIVE" atau "INACTIVE"
     val serverUpdatedAt: String,
     val receivedAt: String,
+    val serverVersion: Long? = null,
 )

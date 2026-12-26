@@ -28,6 +28,7 @@ fun ChildEntity.toDomain(): Child = Child(
     lastSyncError = lastSyncError,
     syncedAt = syncedAt,
     pendingChangeId = pendingChangeId,
+    serverVersion = serverVersion,
 )
 
 fun Child.toEntity(): ChildEntity = ChildEntity(
@@ -47,6 +48,7 @@ fun Child.toEntity(): ChildEntity = ChildEntity(
     lastSyncError = lastSyncError,
     syncedAt = syncedAt,
     pendingChangeId = pendingChangeId,
+    serverVersion = serverVersion,
 )
 
 private fun GenderEntity.toDomain(): Gender = when (this) {

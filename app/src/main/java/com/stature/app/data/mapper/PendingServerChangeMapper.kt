@@ -21,6 +21,7 @@ fun PendingServerChangeEntity.toDomain(): PendingServerChange = PendingServerCha
     recordStatus = recordStatus.name,
     serverUpdatedAt = serverUpdatedAt,
     receivedAt = receivedAt,
+    serverVersion = serverVersion,
 )
 
 fun PendingServerChange.toEntity(): PendingServerChangeEntity = PendingServerChangeEntity(
@@ -32,6 +33,7 @@ fun PendingServerChange.toEntity(): PendingServerChangeEntity = PendingServerCha
     recordStatus = com.stature.app.data.local.entity.RecordStatus.valueOf(recordStatus),
     serverUpdatedAt = serverUpdatedAt,
     receivedAt = receivedAt,
+    serverVersion = serverVersion,
 )
 
 private fun GenderEntity.toDomain(): Gender = when (this) {

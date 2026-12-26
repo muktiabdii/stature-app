@@ -7,7 +7,6 @@ import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.core.common.result.AppResult
 import com.stature.app.data.local.dao.ChildDao
 import com.stature.app.data.local.dao.LocalUserDao
-import com.stature.app.data.local.dao.PendingServerChangeDao
 import com.stature.app.data.local.dao.SyncStateDao
 import com.stature.app.data.local.database.StatureDatabase
 import com.stature.app.data.local.entity.GenderEntity
@@ -15,10 +14,12 @@ import com.stature.app.data.local.entity.RecordStatus
 import com.stature.app.data.local.entity.SyncStateEntity
 import com.stature.app.data.local.entity.SyncStatus
 import com.stature.app.data.mapper.toChildEntity
-import com.stature.app.data.mapper.toPendingServerChangeEntity
+import com.stature.app.data.mapper.toPendingServerChangeDomain
 import com.stature.app.data.remote.api.NetworkError
 import com.stature.app.data.remote.api.NetworkErrorMapper
 import com.stature.app.data.remote.api.SyncApiService
+import com.stature.app.domain.repository.ChildRepository
+import com.stature.app.domain.repository.SaveConflictResult
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -44,7 +45,7 @@ class PullSyncUseCase @Inject constructor(
     private val childDao: ChildDao,
     private val localUserDao: LocalUserDao,
     private val syncStateDao: SyncStateDao,
-    private val pendingServerChangeDao: PendingServerChangeDao,
+    private val childRepository: ChildRepository,
     private val clock: AppClock,
     private val dispatchers: CoroutineDispatchers,
 ) {
@@ -128,17 +129,41 @@ class PullSyncUseCase @Inject constructor(
                                             syncedAt = receivedAt,
                                             syncStatus = SyncStatus.SYNCED,
                                             pendingChangeId = null,
+                                            serverVersion = dto.serverVersion,
                                         )
                                         childDao.upsert(updatedEntity)
                                         pageAppliedSyncedCount++
                                     }
 
                                     else -> {
-                                        // Case C: Profil lokal PENDING, SYNCING, atau FAILED -> simpan ke pending_server_changes
-                                        // Dilarang menimpa tabel children!
-                                        val pendingChange = dto.toPendingServerChangeEntity(receivedAt)
-                                        pendingServerChangeDao.upsert(pendingChange)
-                                        pagePendingChangesCount++
+                                        // Case C: Profil lokal PENDING, SYNCING, FAILED, atau CONFLICT
+                                        // Dilarang menimpa tabel children! Dilarang mengisi server_version sambil PENDING!
+                                        // Gunakan childRepository.saveConflictSnapshotAndMarkConflict() untuk atomisitas penuh.
+                                        val snapshot = dto.toPendingServerChangeDomain(receivedAt)
+                                        val saveResult = childRepository.saveConflictSnapshotAndMarkConflict(
+                                            snapshot = snapshot,
+                                            errorCode = "PULL_CONFLICT",
+                                        )
+                                        when (saveResult) {
+                                            SaveConflictResult.SUCCESS -> {
+                                                pagePendingChangesCount++
+                                            }
+                                            SaveConflictResult.REJECTED -> {
+                                                Log.w(
+                                                    TAG,
+                                                    "Pull conflict snapshot rejected for child ${dto.childId} (invalid, outdated, or conflicting content).",
+                                                )
+                                                if (existingLocalChild.syncStatus == SyncStatus.SYNCING) {
+                                                    childRepository.revertSyncingChildrenToPending(listOf(dto.childId))
+                                                }
+                                            }
+                                            SaveConflictResult.CHILD_NOT_FOUND -> {
+                                                Log.w(
+                                                    TAG,
+                                                    "Child ${dto.childId} not found in local DB when processing pull conflict.",
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

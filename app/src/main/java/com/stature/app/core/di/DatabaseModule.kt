@@ -2,6 +2,8 @@ package com.stature.app.core.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.stature.app.data.local.dao.AdministrativeRegionDao
 import com.stature.app.data.local.dao.ChildDao
 import com.stature.app.data.local.dao.LocalUserDao
@@ -34,6 +36,19 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
 
+    /**
+     * Migrasi v1 -> v2:
+     * Menambahkan kolom `server_version` pada tabel `children` dan `pending_server_changes`
+     * untuk mendukung Optimistic Concurrency Control (OCC).
+     * Nilai default `NULL` mempertahankan kompatibilitas data lama tanpa merusak data pengguna.
+     */
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE children ADD COLUMN server_version INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE pending_server_changes ADD COLUMN server_version INTEGER DEFAULT NULL")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideStatureDatabase(
@@ -44,6 +59,7 @@ object DatabaseModule {
             StatureDatabase::class.java,
             "stature.db",
         )
+            .addMigrations(MIGRATION_1_2)
             .addCallback(ForeignKeyCallback())
             .build()
 

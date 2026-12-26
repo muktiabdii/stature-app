@@ -17,4 +17,5 @@ enum class SyncStatus {
     SYNCING,
     SYNCED,
     FAILED,
+    CONFLICT,
 }

@@ -28,6 +28,8 @@ data class PushChildResultDto(
     @SerialName("processing_status") val processingStatus: String? = null,
     @SerialName("error_code") val errorCode: String? = null,
     @SerialName("error_message") val errorMessage: String? = null,
+    @SerialName("server_version") val serverVersion: Long? = null,
+    @SerialName("server_record") val serverRecord: PullChildDto? = null,
 )
 
 @Serializable

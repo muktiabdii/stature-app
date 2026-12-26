@@ -64,4 +64,12 @@ data class PendingServerChangeEntity(
     /** Waktu baris ini diterima dan disimpan di perangkat. Format ISO 8601 UTC. */
     @ColumnInfo(name = "received_at")
     val receivedAt: String,
+
+    /**
+     * Versi profil dari server untuk snapshot konflik / pull OCC.
+     * - Positif Long (>= 1L) = versi server snapshot terkini.
+     * - Null = versi belum diketahui dari data lama pasca-migrasi.
+     */
+    @ColumnInfo(name = "server_version", defaultValue = "NULL")
+    val serverVersion: Long? = null,
 )

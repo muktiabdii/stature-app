@@ -6,6 +6,7 @@ import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.core.common.result.AppResult
 import com.stature.app.data.local.dao.ChildDao
 import com.stature.app.data.local.dao.ScreeningDao
+import com.stature.app.data.mapper.toPendingServerChangeDomain
 import com.stature.app.data.mapper.toPushDto
 import com.stature.app.data.remote.api.NetworkError
 import com.stature.app.data.remote.api.NetworkErrorMapper
@@ -14,6 +15,7 @@ import com.stature.app.data.remote.dto.PushChildResultDto
 import com.stature.app.data.remote.dto.PushScreeningResultDto
 import com.stature.app.data.remote.dto.PushSyncRequestDto
 import com.stature.app.domain.repository.ChildRepository
+import com.stature.app.domain.repository.SaveConflictResult
 import com.stature.app.domain.repository.ScreeningRepository
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -165,8 +167,68 @@ class PushSyncUseCase @Inject constructor(
 
                     when {
                         receiptStatus == "ACCEPTED" || receiptStatus == "ALREADY_RECEIVED" -> {
-                            childRepository.markChildSynced(childId, nowIso)
-                            syncedChildrenCount++
+                            val responseVer = childResult.serverVersion
+                            if (responseVer != null && responseVer > 0L) {
+                                childRepository.markChildSynced(childId, nowIso, responseVer)
+                                syncedChildrenCount++
+                            } else {
+                                Log.w(
+                                    TAG,
+                                    "Push result ACCEPTED for child $childId but serverVersion is missing or non-positive ($responseVer). Reverting to temporary failure.",
+                                )
+                                childRepository.handleChildTemporaryFailure(childId)
+                            }
+                        }
+
+                        errorCode == "VERSION_CONFLICT" || errorCode == "BASE_VERSION_REQUIRED" -> {
+                            val serverRecord = childResult.serverRecord
+                            if (serverRecord != null && serverRecord.serverVersion > 0L && serverRecord.childId == childId) {
+                                val snapshot = serverRecord.toPendingServerChangeDomain(nowIso)
+                                val saveResult = childRepository.saveConflictSnapshotAndMarkConflict(
+                                    snapshot = snapshot,
+                                    errorCode = errorCode,
+                                )
+                                Log.i(
+                                    TAG,
+                                    "Conflict OCC snapshot processing for child $childId ($errorCode), saveResult=$saveResult",
+                                )
+                                when (saveResult) {
+                                    SaveConflictResult.SUCCESS -> {
+                                        failedChildrenCount++
+                                    }
+                                    SaveConflictResult.REJECTED -> {
+                                        Log.w(
+                                            TAG,
+                                            "Conflict OCC snapshot rejected for child $childId ($errorCode). Marking sync failed.",
+                                        )
+                                        childRepository.markChildSyncFailed(childId, errorCode)
+                                        failedChildrenCount++
+                                    }
+                                    SaveConflictResult.CHILD_NOT_FOUND -> {
+                                        Log.w(
+                                            TAG,
+                                            "Child $childId not found in local DB when processing conflict OCC response ($errorCode).",
+                                        )
+                                    }
+                                }
+                            } else {
+                                Log.w(
+                                    TAG,
+                                    "Conflict OCC ($errorCode) for child $childId but serverRecord is missing or invalid.",
+                                )
+                                childRepository.markChildSyncFailed(childId, errorCode)
+                                failedChildrenCount++
+                            }
+                        }
+
+                        errorCode == "IDEMPOTENCY_CONFLICT" -> {
+                            childRepository.markChildSyncFailed(childId, "IDEMPOTENCY_CONFLICT")
+                            failedChildrenCount++
+                        }
+
+                        errorCode == "FORBIDDEN_REGION" -> {
+                            childRepository.markChildSyncFailed(childId, "FORBIDDEN_REGION")
+                            failedChildrenCount++
                         }
 
                         errorCode == "SERVER_ERROR" -> {

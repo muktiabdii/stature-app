@@ -127,4 +127,13 @@ data class ChildEntity(
      */
     @ColumnInfo(name = "pending_change_id")
     val pendingChangeId: String?,
+
+    /**
+     * Versi profil dari server untuk Optimistic Concurrency Control (OCC).
+     * - 0L = profil baru lokal (belum pernah tersinkronisasi ke server).
+     * - Positif Long (>= 1L) = versi server yang diketahui.
+     * - Null = versi server belum diketahui, terutama profil lama hasil migrasi.
+     */
+    @ColumnInfo(name = "server_version", defaultValue = "NULL")
+    val serverVersion: Long? = null,
 )

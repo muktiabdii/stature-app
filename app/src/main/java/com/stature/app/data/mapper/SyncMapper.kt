@@ -11,6 +11,7 @@ import com.stature.app.data.remote.dto.PullChildDto
 import com.stature.app.data.remote.dto.PushChildDto
 import com.stature.app.data.remote.dto.PushLocationDto
 import com.stature.app.data.remote.dto.PushScreeningDto
+import com.stature.app.domain.model.PendingServerChange
 
 /**
  * Mapper untuk pengubahan data antara Room Entities lokal dan DTO remote sinkronisasi.
@@ -28,6 +29,7 @@ fun ChildEntity.toPushDto(): PushChildDto = PushChildDto(
     dateOfBirth = dateOfBirth,
     gender = gender.name,
     address = address,
+    baseVersion = serverVersion,
 )
 
 /**
@@ -68,6 +70,22 @@ fun PullChildDto.toPendingServerChangeEntity(receivedAt: String): PendingServerC
     recordStatus = RecordStatus.valueOf(recordStatus),
     serverUpdatedAt = updatedAt,
     receivedAt = receivedAt,
+    serverVersion = serverVersion,
+)
+
+/**
+ * Konversi [PullChildDto] hasil pull/push conflict server ke domain model [PendingServerChange].
+ */
+fun PullChildDto.toPendingServerChangeDomain(receivedAt: String): PendingServerChange = PendingServerChange(
+    childId = childId,
+    name = name,
+    dateOfBirth = dateOfBirth,
+    gender = com.stature.app.domain.model.Gender.valueOf(gender),
+    address = address,
+    recordStatus = recordStatus,
+    serverUpdatedAt = updatedAt,
+    receivedAt = receivedAt,
+    serverVersion = serverVersion,
 )
 
 /**
@@ -92,4 +110,5 @@ fun PullChildDto.toChildEntity(workRegionCode: String, receivedAt: String): Chil
     lastSyncError = null,
     syncedAt = receivedAt,
     pendingChangeId = null,
+    serverVersion = serverVersion,
 )
