@@ -85,4 +85,108 @@
     <string name="child_detail_screening_disabled">Profil nonaktif tidak dapat digunakan untuk skrining.</string>
     <string name="child_detail_history_title">Riwayat Skrining</string>
     <string name="child_detail_no_history">Belum ada riwayat skrining untuk anak ini.</string>
+
+    <!-- Sync Screen (Kirim Data) -->
+    <string name="sync_screen_title">Kirim Data</string>
+    <string name="sync_chip_offline">Tanpa internet</string>
+    <string name="sync_offline_message">Tidak ada internet. Data akan dikirim otomatis ketika koneksi tersedia.</string>
+    <string name="sync_conflict_only_hint">Data konflik tidak dikirim otomatis. Selesaikan konflik terlebih dahulu.</string>
+    <string name="sync_status_pending_label">Menunggu</string>
+    <string name="sync_status_syncing_label">Mengirim</string>
+    <string name="sync_status_failed_label">Gagal</string>
+    <string name="sync_status_conflict_label">Konflik</string>
+    <string name="sync_button_send_now">Kirim Data Sekarang</string>
+    <string name="sync_button_sending">Mengirim\u2026</string>
+    <string name="sync_section_conflict">Konflik data</string>
+    <string name="sync_section_attention">Perlu diperhatikan</string>
+    <string name="sync_section_sending">Sedang dikirim</string>
+    <string name="sync_section_pending">Menunggu dikirim</string>
+    <string name="sync_pill_pending">Menunggu dikirim</string>
+    <string name="sync_pill_syncing">Mengirim\u2026</string>
+    <string name="sync_pill_failed">Gagal dikirim</string>
+    <string name="sync_pill_conflict">Konflik data</string>
+    <string name="sync_item_type_child">Profil Anak</string>
+    <string name="sync_item_type_screening">Skrining</string>
+    <string name="sync_item_title_format">%1$s \u00B7 %2$s</string>
+    <string name="sync_empty_title">Semua data sudah terkirim</string>
+    <string name="sync_empty_subtitle">Tidak ada data yang menunggu.</string>
+    <string name="sync_last_success_format">Terakhir sinkronisasi: %1$s</string>
+    <string name="sync_error_load_failed">Gagal memuat status sinkronisasi.</string>
+    <string name="sync_error_enqueue_failed">Gagal memulai pengiriman data. Coba lagi.</string>
+    <string name="sync_error_retry_failed">Gagal menjadwalkan ulang pengiriman data. Coba lagi.</string>
+    <string name="sync_action_open_detail">Lihat detail</string>
+
+    <!-- Sync Error Bottom Sheets (Tahap 5.8) -->
+    <string name="sync_sheet_close">Tutup</string>
+    <string name="sync_sheet_retry">Coba Lagi</string>
+    <string name="sync_sheet_retrying">Menjadwalkan\u2026</string>
+    <string name="sync_sheet_offline_retry_hint">Sambungkan internet untuk mencoba mengirim ulang.</string>
+
+    <string name="sync_sheet_retryable_title">Belum berhasil dikirim</string>
+    <string name="sync_sheet_retryable_message">Belum berhasil dikirim. Periksa internet lalu coba lagi.</string>
+
+    <string name="sync_sheet_permanent_title">Belum bisa dikirim</string>
+    <string name="sync_sheet_child_inactive_screening_message">Data anak ini dinonaktifkan sebelum skrining diterima. Skrining tetap tersimpan di HP ini.</string>
+    <string name="sync_sheet_child_inactive_child_message">Profil anak ini dinonaktifkan di server sehingga perubahan tidak dapat dikirim. Data tetap tersimpan di HP ini.</string>
+    <string name="sync_sheet_idempotency_conflict_message">Terjadi konflik identitas pengiriman. Data tidak dikirim ulang otomatis agar tidak ganda. Hubungi admin Dinas Kesehatan jika diperlukan.</string>
+    <string name="sync_sheet_forbidden_region_message">Data ini berada di luar wilayah kerja Anda sehingga ditolak server. Data tetap tersimpan di HP ini.</string>
+    <string name="sync_sheet_child_not_found_message">Profil anak tidak ditemukan di server sehingga data ini tidak dapat diterima. Data tetap tersimpan di HP ini.</string>
+    <string name="sync_sheet_region_mismatch_message">Wilayah pada data ini tidak sesuai dengan wilayah kerja Anda di server. Data tetap tersimpan di HP ini.</string>
+    <string name="sync_sheet_validation_error_message">Data tidak memenuhi ketentuan server sehingga tidak dapat dikirim. Data tetap tersimpan di HP ini.</string>
+    <string name="sync_sheet_queue_enqueue_failed_title">Sudah diterima server</string>
+    <string name="sync_sheet_queue_enqueue_failed_message">Data sudah diterima server, tetapi pemrosesan lanjutan di server tertunda. Tidak perlu dikirim ulang.</string>
+    <string name="sync_sheet_generic_rejected_message">Data ditolak atau belum dapat diproses oleh server. Data tetap tersimpan di HP ini.</string>
+
+    <!-- Conflict Resolution Screen (Tahap 5.9) -->
+    <string name="conflict_screen_title">Selesaikan Konflik</string>
+    <string name="conflict_status_badge">Konflik data</string>
+    <string name="conflict_intro_message">Data profil di perangkat ini berbeda dengan data terbaru di server. Tinjau perbedaan lalu pilih data yang ingin digunakan.</string>
+    <string name="conflict_comparison_title">Perbandingan data</string>
+    <string name="conflict_source_local">Data di Perangkat</string>
+    <string name="conflict_source_server">Data di Server</string>
+    <string name="conflict_diff_badge">Berbeda</string>
+    <string name="conflict_value_unavailable">Tidak tersedia</string>
+    <string name="conflict_field_name">Nama anak</string>
+    <string name="conflict_field_dob">Tanggal lahir</string>
+    <string name="conflict_field_gender">Jenis kelamin</string>
+    <string name="conflict_field_address">Alamat</string>
+    <string name="conflict_field_record_status">Record status</string>
+    <string name="conflict_field_updated_at">Waktu pembaruan</string>
+    <string name="conflict_field_server_version">Server version</string>
+    <string name="conflict_gender_male">Laki-laki</string>
+    <string name="conflict_gender_female">Perempuan</string>
+    <string name="conflict_record_status_active">Aktif</string>
+    <string name="conflict_record_status_inactive">Nonaktif</string>
+    <string name="conflict_server_version_format">v%1$d</string>
+
+    <string name="conflict_options_title">Pilih penyelesaian</string>
+    <string name="conflict_option_server_button">Gunakan Data Server</string>
+    <string name="conflict_option_server_loading">Menerapkan data server\u2026</string>
+    <string name="conflict_option_server_desc">Mengganti data profil di perangkat dengan data terbaru dari server. Perubahan lokal yang belum tersinkronisasi akan ditinggalkan.</string>
+    <string name="conflict_option_local_button">Pertahankan Data Lokal</string>
+    <string name="conflict_option_local_loading">Menyiapkan antrean\u2026</string>
+    <string name="conflict_option_local_desc">Mempertahankan perubahan lokal setelah ditinjau dan mengirimkannya kembali menggunakan versi server terbaru.</string>
+
+    <string name="conflict_confirm_cancel">Batal</string>
+    <string name="conflict_confirm_server_title">Gunakan data server?</string>
+    <string name="conflict_confirm_server_message">Perubahan lokal pada profil ini akan digantikan oleh data terbaru dari server dan tidak dapat dikembalikan.</string>
+    <string name="conflict_confirm_server_action">Ya, Gunakan</string>
+    <string name="conflict_confirm_local_title">Pertahankan data lokal?</string>
+    <string name="conflict_confirm_local_message">Data lokal akan dipertahankan apa adanya tanpa penggabungan otomatis dan kembali masuk antrean sinkronisasi untuk dikirim ulang ke server.</string>
+    <string name="conflict_confirm_local_action">Ya, Pertahankan</string>
+
+    <string name="conflict_result_use_server_success">Profil anak diperbarui dengan data terbaru dari server.</string>
+    <string name="conflict_result_keep_local_success">Profil anak kembali masuk antrean sinkronisasi dengan data lokal.</string>
+
+    <string name="conflict_error_back_button">Kembali</string>
+    <string name="conflict_error_child_not_found_title">Profil tidak ditemukan</string>
+    <string name="conflict_error_child_not_found_message">Profil anak lokal tidak ditemukan di perangkat ini.</string>
+    <string name="conflict_error_not_in_conflict_title">Konflik sudah tidak aktif</string>
+    <string name="conflict_error_not_in_conflict_message">Profil anak ini tidak lagi berada dalam status konflik.</string>
+    <string name="conflict_error_snapshot_not_found_title">Data server tidak tersedia</string>
+    <string name="conflict_error_snapshot_not_found_message">Snapshot perubahan dari server tidak tersedia untuk dibandingkan saat ini.</string>
+    <string name="conflict_error_invalid_snapshot_title">Data server tidak valid</string>
+    <string name="conflict_error_invalid_snapshot_message">Snapshot data server tidak valid sehingga konflik belum dapat diselesaikan.</string>
+    <string name="conflict_error_unexpected_title">Gagal memproses konflik</string>
+    <string name="conflict_error_unexpected_message">Terjadi kesalahan tak terduga saat memuat atau menyelesaikan konflik. Coba kembali.</string>
 </resources>

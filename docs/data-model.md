@@ -16,7 +16,7 @@ Sumber: Bab 5.3.1. Aturan perilaku: `docs/domain-rules.md`. Payload: `docs/api-c
 | classification | `SEVERELY_STUNTED`, `STUNTED`, `NORMAL`, `TALL` |
 | location_source | `GPS`, `MANUAL` |
 | record_status | `ACTIVE`, `INACTIVE` |
-| sync_status | `PENDING`, `SYNCING`, `SYNCED`, `FAILED` |
+| sync_status | `PENDING`, `SYNCING`, `SYNCED`, `FAILED`, `CONFLICT` |
 | region_level | `PROVINCE`, `REGENCY`, `DISTRICT`, `VILLAGE` |
 
 ## children
@@ -38,6 +38,7 @@ Sumber: Bab 5.3.1. Aturan perilaku: `docs/domain-rules.md`. Payload: `docs/api-c
 | last_sync_error | TEXT | NULL |
 | synced_at | TEXT | NULL |
 | pending_change_id | TEXT | NULL |
+| server_version | INTEGER | NULL DEFAULT NULL (0L: baru lokal; >=1L: versi server; null: data lama) |
 
 Indeks: `sync_status`, `assigned_region_code`.
 
@@ -99,9 +100,17 @@ Token dan `expires_at` tidak disimpan di tabel ini; pakai penyimpanan aman.
 | record_status | TEXT | NOT NULL |
 | server_updated_at | TEXT | NOT NULL |
 | received_at | TEXT | NOT NULL |
+| server_version | INTEGER | NULL DEFAULT NULL (positif Long versi snapshot server) |
+
+## Migrasi Database Room (v1 → v2)
+Database `StatureDatabase` ditingkatkan dari versi 1 ke versi 2 menggunakan migrasi eksplisit non-destruktif `MIGRATION_1_2`:
+- `ALTER TABLE children ADD COLUMN server_version INTEGER DEFAULT NULL`
+- `ALTER TABLE pending_server_changes ADD COLUMN server_version INTEGER DEFAULT NULL`
+
+Migrasi ini mempertahankan seluruh data lokal dan menjamin data yang belum tersinkronisasi tidak hilang.
 
 ## last_sync_error
-Berlaku untuk `children` dan `screenings`. Simpan kode, bukan pesan: `error_code` server, `CONFLICT`, atau `RETRY_EXHAUSTED` (percobaan otomatis habis). Teks untuk pengguna dipetakan di UI. Persetujuan privasi disimpan di DataStore, bukan Room.
+Berlaku untuk `children` dan `screenings`. Simpan kode, bukan pesan: `error_code` server, `CONFLICT`, `VERSION_CONFLICT`, `BASE_VERSION_REQUIRED`, `IDEMPOTENCY_CONFLICT`, `FORBIDDEN_REGION`, atau `RETRY_EXHAUSTED` (percobaan otomatis habis). Teks untuk pengguna dipetakan di UI. Persetujuan privasi disimpan di DataStore, bukan Room.
 
 ## Relasi
 - `children` 1 — N `screenings`

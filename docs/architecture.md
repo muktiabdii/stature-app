@@ -62,7 +62,8 @@ com.stature.app/
 │   ├── common/
 │   │   ├── result/
 │   │   ├── extensions/
-│   │   └── dispatcher/
+│   │   ├── dispatcher/
+│   │   └── util/             # ConnectivityObserver, DateTimeUtils, dll.
 │   ├── di/
 │   └── ui/
 │       ├── theme/
@@ -73,11 +74,12 @@ com.stature.app/
 │   ├── repository/
 │   ├── inference/
 │   ├── location/
+│   ├── sync/                 # SyncTrigger interface
 │   └── usecase/
 │
 ├── data/
 │   ├── local/
-│   │   ├── database/
+│   │   ├── database/         # StatureDatabase (v2 + MIGRATION_1_2)
 │   │   ├── dao/
 │   │   └── entity/
 │   ├── remote/
@@ -87,7 +89,7 @@ com.stature.app/
 │   ├── session/
 │   ├── ml/
 │   ├── location/
-│   ├── sync/
+│   ├── sync/                 # SyncManager, SyncWorker, SyncScheduler, SyncStatusObserver
 │   ├── mapper/
 │   └── repository/
 │
@@ -97,7 +99,8 @@ com.stature.app/
 │   ├── child/
 │   ├── screening/
 │   ├── history/
-│   ├── sync/
+│   ├── sync/                 # SyncScreen, SyncViewModel, SyncUiState
+│   │   └── conflict/         # ConflictResolutionScreen, ConflictResolutionViewModel
 │   └── profile/
 │
 └── navigation/
@@ -213,7 +216,8 @@ Ketentuan:
 
 ## 7. Data Layer
 
-- Operasi yang melibatkan beberapa perubahan data harus menggunakan transaksi Room jika diperlukan.
+- Database Room menggunakan skema versi 2 dengan migrasi eksplisit `MIGRATION_1_2` untuk menambahkan kolom `server_version INTEGER DEFAULT NULL` pada tabel `children` dan `pending_server_changes` tanpa migrasi destruktif.
+- Operasi yang melibatkan beberapa perubahan data (seperti penyelesaian konflik dan penerapan data pull) wajib menggunakan transaksi Room (`database.withTransaction`).
 - Jangan melakukan panggilan jaringan di dalam transaksi database.
 - Interceptor menangani penambahan token autentikasi.
 - Respons `401` dan `403` harus diterjemahkan menjadi status sesi yang sesuai.
@@ -235,22 +239,28 @@ Alur utama skrining:
 
 Hasil skrining tidak boleh ditampilkan seolah berhasil apabila inferensi atau penyimpanan lokal gagal.
 
-## 9. Sinkronisasi
+## 9. Sinkronisasi & Optimistic Concurrency Control (OCC)
 
-- `SyncWorker` menggunakan `@HiltWorker` dan hanya bertugas memanggil `SyncManager`.
-- Gunakan unique work agar sinkronisasi otomatis dan manual tidak berjalan bersamaan.
-- Sinkronisasi membutuhkan koneksi jaringan.
-- Pemicu sinkronisasi meliputi data baru atau perubahan data, aplikasi dibuka, dan aksi manual pengguna.
-- Urutan proses:
-    1. Reset status `SYNCING` yang tertinggal.
-    2. Push data secara batch.
-    3. Memperbarui status data lokal.
-    4. Pull data dari server.
-    5. Menerapkan data yang diterima.
-    6. Menyimpan cursor sinkronisasi.
-- Retry dihitung per data melalui `sync_attempt_count`, maksimal 5 percobaan.
-- Gunakan exponential backoff WorkManager.
-- Jangan hanya mengandalkan `runAttemptCount` untuk menghitung percobaan per data.
+- `SyncWorker` menggunakan `@HiltWorker` dan bertugas memanggil `SyncManager`.
+- `SyncManager` menggunakan `Mutex.tryLock()` untuk menjamin hanya satu siklus sinkronisasi yang berjalan pada satu waktu, mencegah eksekusi paralel antara WorkManager (periodik/one-time) dan pemicu manual dari UI.
+- Observasi konektivitas dikelola oleh `ConnectivityObserver` (`CONNECTIVITY_SERVICE`), sedangkan pemantauan status WorkManager dilakukan via `SyncStatusObserver`.
+- Urutan proses sinkronisasi:
+    1. **Reset `SYNCING` tertinggal**: Mengembalikan entitas `SYNCING` ke `PENDING` (tanpa menyentuh `CONFLICT` atau `FAILED`).
+    2. **Push Data**: Mengirim profil `PENDING` dengan `base_version` dan skrining `PENDING` via `PushSyncUseCase`.
+    3. **Proses Pending Server Changes**: Menerapkan `record_status` dari server untuk profil lokal yang berstatus `SYNCED`.
+    4. **Pull Data**: Menarik profil dari server via `PullSyncUseCase` dengan cursor pagination.
+    5. **Penyimpanan Cursor**: Menyimpan `next_cursor` di `sync_state`.
+- **Aturan Retry**:
+    - Retry dihitung per entitas melalui `sync_attempt_count`, maksimal 5 kali percobaan untuk kesalahan sementara (seperti `SERVER_ERROR` atau timeout jaringan).
+    - Setelah 5 kali percobaan, status berubah menjadi `FAILED` dengan `last_sync_error = 'RETRY_EXHAUSTED'`.
+- **Aturan OCC & Resolusi Konflik**:
+    - Profil anak memiliki `server_version` (`0L` untuk profil baru lokal, positif untuk versi server, `null` untuk data lama).
+    - Jika server mengembalikan `VERSION_CONFLICT` atau `BASE_VERSION_REQUIRED` saat push, atau terdapat perubahan server saat pull pada profil lokal `PENDING`/`SYNCING`/`FAILED`/`CONFLICT`, snapshot server disimpan ke `pending_server_changes` dan profil lokal diubah menjadi `CONFLICT` secara atomik via `saveConflictSnapshotAndMarkConflict()`.
+    - Profil `CONFLICT` tidak di-push atau di-retry otomatis.
+    - Nakes menyelesaikan konflik secara manual di layar `ConflictResolutionScreen` dengan dua opsi:
+      - **Opsi A (Gunakan Data Server)**: Menerapkan data server, set status `SYNCED`, update `server_version`, dan hapus snapshot.
+      - **Opsi B (Pertahankan Data Lokal)**: Mempertahankan editan lokal, menjadikan `server_version` snapshot sebagai `base_version` baru, buat `pending_change_id` baru, set status `PENDING`, dan hapus snapshot.
+- Pemrosesan skrining berjalan independen dari profil anak. Hasil `QUEUE_ENQUEUE_FAILED` pada skrining diperlakukan sebagai penerimaan sukses (`receipt_status = ACCEPTED`) dan tidak menggagalkan profil anak.
 
 Detail perilaku sinkronisasi mengikuti `domain-rules.md` dan `api-contract.md`.
 

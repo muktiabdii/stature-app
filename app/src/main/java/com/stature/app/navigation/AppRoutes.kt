@@ -61,6 +61,10 @@ object History
 @Serializable
 object Sync
 
+/** Layar penyelesaian konflik OCC profil anak berdasarkan childId (Tahap 5.9). */
+@Serializable
+data class ConflictResolution(val childId: String)
+
 /** Profil dan pengaturan akun Nakes. */
 @Serializable
 object Profile

@@ -14,8 +14,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "SyncScheduler"
-private const val UNIQUE_PERIODIC_SYNC_WORK_NAME = "stature_periodic_sync_work"
-private const val UNIQUE_ONE_TIME_SYNC_WORK_NAME = "stature_one_time_sync_work"
+internal const val UNIQUE_PERIODIC_SYNC_WORK_NAME = "stature_periodic_sync_work"
+internal const val UNIQUE_ONE_TIME_SYNC_WORK_NAME = "stature_one_time_sync_work"
 
 /** Minimum interval untuk periodic work di WorkManager adalah 15 menit. */
 private const val DEFAULT_PERIODIC_INTERVAL_MINUTES = 15L

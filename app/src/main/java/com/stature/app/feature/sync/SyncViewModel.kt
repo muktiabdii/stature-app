@@ -1,0 +1,408 @@
+package com.stature.app.feature.sync
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.stature.app.core.common.dispatcher.CoroutineDispatchers
+import com.stature.app.domain.model.ActiveScreeningItem
+import com.stature.app.domain.model.Child
+import com.stature.app.domain.repository.ChildRepository
+import com.stature.app.domain.repository.ScreeningRepository
+import com.stature.app.domain.sync.ConnectivityObserver
+import com.stature.app.domain.sync.SyncStatusObserver
+import com.stature.app.domain.sync.SyncTrigger
+import com.stature.app.domain.sync.SyncWorkState
+import com.stature.app.feature.sync.components.SYNC_ERROR_RETRY_EXHAUSTED
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import javax.inject.Inject
+
+private const val STATUS_PENDING = "PENDING"
+private const val STATUS_SYNCING = "SYNCING"
+private const val STATUS_FAILED = "FAILED"
+private const val STATUS_CONFLICT = "CONFLICT"
+private const val MANUAL_SYNC_START_TIMEOUT_MS = 3_000L
+
+/**
+ * ViewModel untuk layar utama sinkronisasi data (Kirim Data).
+ *
+ * Mengagregasi status sinkronisasi dari `children` dan `screenings` secara reaktif
+ * tanpa duplikasi hitungan, memisahkan `CONFLICT` dari `FAILED` sesuai aturan OCC,
+ * serta memantau konektivitas dan status eksekusi sinkronisasi melalui mekanisme existing.
+ */
+@HiltViewModel
+class SyncViewModel @Inject constructor(
+    private val childRepository: ChildRepository,
+    private val screeningRepository: ScreeningRepository,
+    private val syncTrigger: SyncTrigger,
+    private val connectivityObserver: ConnectivityObserver,
+    private val syncStatusObserver: SyncStatusObserver,
+    private val dispatchers: CoroutineDispatchers,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(SyncUiState(isLoading = true))
+    val uiState: StateFlow<SyncUiState> = _uiState.asStateFlow()
+
+    private val manualSyncState = MutableStateFlow(ManualSyncState())
+    private val sheetInteractionState = MutableStateFlow(SheetInteractionState())
+    private val pullSyncAtFlow = MutableStateFlow<String?>(null)
+    private var manualSyncResetJob: Job? = null
+    private var lastObservedWorkRunning: Boolean = false
+    private var lastObservedOneTimeEnqueued: Boolean = false
+
+    init {
+        refreshLastPullSyncAt(clearEnqueueErrorIfAdvanced = false)
+        observeSyncWorkTransitions()
+        observeSyncData()
+    }
+
+    /**
+     * Memicu sinkronisasi manual melalui [SyncTrigger] existing (WorkManager + SyncManager).
+     *
+     * Tidak dijalankan saat offline, sedang mengirim, atau tidak ada item PENDING.
+     * Item `CONFLICT` dan `FAILED` tidak diubah atau di-retry dari sini.
+     */
+    fun onManualSyncClick() {
+        val current = _uiState.value
+        if (!current.canTriggerManualSync) return
+
+        enqueueOneTimeSync()
+    }
+
+    /**
+     * Membuka bottom sheet detail kegagalan untuk item `FAILED` yang dipilih.
+     */
+    fun onFailedItemClick(item: SyncQueueItem) {
+        if (item.status != SyncItemStatus.FAILED) return
+        sheetInteractionState.update {
+            it.copy(selectedKey = item.key, hasRetryError = false)
+        }
+    }
+
+    /**
+     * Menutup bottom sheet detail kegagalan tanpa mengubah status sinkronisasi item.
+     */
+    fun onDismissFailedItemSheet() {
+        if (sheetInteractionState.value.retryingKey != null) return
+        sheetInteractionState.update { it.copy(selectedKey = null) }
+    }
+
+    /**
+     * Menjadwalkan ulang item `FAILED` khusus untuk kode error `RETRY_EXHAUSTED`
+     * melalui mekanisme `resetFailedForRetry` dan [SyncTrigger] existing.
+     */
+    fun onRetryFailedItemClick() {
+        val currentState = _uiState.value
+        val item = currentState.selectedFailedItem ?: return
+        if (!currentState.isOnline || currentState.isSyncing || currentState.isRetryingFailedItem) return
+        if (item.status != SyncItemStatus.FAILED) return
+        if (item.lastSyncError?.trim()?.uppercase() != SYNC_ERROR_RETRY_EXHAUSTED) return
+
+        sheetInteractionState.update {
+            it.copy(retryingKey = item.key, hasRetryError = false)
+        }
+
+        viewModelScope.launch {
+            val resetSucceeded = try {
+                withContext(dispatchers.io) {
+                    when (item.entityType) {
+                        SyncEntityType.CHILD -> childRepository.resetFailedChildForRetry(item.entityId)
+                        SyncEntityType.SCREENING -> screeningRepository.resetFailedScreeningForRetry(item.entityId)
+                    }
+                }
+                true
+            } catch (_: RuntimeException) {
+                false
+            }
+
+            if (resetSucceeded) {
+                sheetInteractionState.update {
+                    it.copy(selectedKey = null, retryingKey = null, hasRetryError = false)
+                }
+                enqueueOneTimeSync()
+            } else {
+                sheetInteractionState.update {
+                    it.copy(retryingKey = null, hasRetryError = true)
+                }
+            }
+        }
+    }
+
+    private fun enqueueOneTimeSync() {
+        manualSyncState.value = ManualSyncState(isRequested = true, hasEnqueueError = false)
+        scheduleManualSyncFallbackReset()
+        try {
+            syncTrigger.triggerOneTimeSync()
+        } catch (_: RuntimeException) {
+            manualSyncResetJob?.cancel()
+            manualSyncState.value = ManualSyncState(isRequested = false, hasEnqueueError = true)
+        }
+    }
+
+    private fun refreshLastPullSyncAt(clearEnqueueErrorIfAdvanced: Boolean) {
+        viewModelScope.launch {
+            val previousTimestamp = pullSyncAtFlow.value
+            val timestamp = withContext(dispatchers.io) {
+                runCatching { syncStatusObserver.getLastChildrenPullSyncAt() }.getOrNull()
+            }
+            pullSyncAtFlow.value = timestamp
+
+            if (clearEnqueueErrorIfAdvanced &&
+                manualSyncState.value.hasEnqueueError &&
+                isStrictlyNewerTimestamp(candidate = timestamp, baseline = previousTimestamp)
+            ) {
+                manualSyncState.update { it.copy(hasEnqueueError = false) }
+            }
+        }
+    }
+
+    private fun isStrictlyNewerTimestamp(candidate: String?, baseline: String?): Boolean {
+        val candidateInstant = parseInstantOrNull(candidate) ?: return false
+        val baselineInstant = parseInstantOrNull(baseline) ?: return true
+        return candidateInstant.isAfter(baselineInstant)
+    }
+
+    private fun observeSyncWorkTransitions() {
+        viewModelScope.launch {
+            syncStatusObserver.syncWorkState
+                .catch { /* Abaikan kegagalan sementara stream status worker */ }
+                .collect { workState ->
+                    val finished = lastObservedWorkRunning && !workState.isRunning
+                    val leftEnqueuedWithoutRunning =
+                        lastObservedOneTimeEnqueued && !workState.isOneTimeEnqueued && !workState.isRunning
+                    lastObservedWorkRunning = workState.isRunning
+                    lastObservedOneTimeEnqueued = workState.isOneTimeEnqueued
+
+                    if ((workState.isRunning || leftEnqueuedWithoutRunning) && manualSyncState.value.isRequested) {
+                        clearManualSyncRequest()
+                    }
+                    if (finished) {
+                        refreshLastPullSyncAt(clearEnqueueErrorIfAdvanced = true)
+                    }
+                }
+        }
+    }
+
+    private fun observeSyncData() {
+        viewModelScope.launch {
+            val queueAndSheetFlow = combine(
+                childRepository.observeAllChildren(),
+                screeningRepository.observeAllActiveScreenings(),
+                sheetInteractionState,
+            ) { children, screenings, sheetState ->
+                Triple(children, screenings, sheetState)
+            }
+
+            combine(
+                queueAndSheetFlow,
+                connectivityObserver.isOnline,
+                syncStatusObserver.syncWorkState,
+                manualSyncState,
+                pullSyncAtFlow,
+            ) { (children, screenings, sheetState), isOnline, workState, manualState, pullSyncAt ->
+                buildUiState(
+                    children = children,
+                    screenings = screenings,
+                    sheetState = sheetState,
+                    isOnline = isOnline,
+                    workState = workState,
+                    manualState = manualState,
+                    pullSyncAt = pullSyncAt,
+                )
+            }
+                .flowOn(dispatchers.io)
+                .catch { e ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = e.localizedMessage,
+                        )
+                    }
+                }
+                .collect { state ->
+                    if (manualSyncState.value.isRequested && (!state.isOnline || state.syncingCount > 0)) {
+                        clearManualSyncRequest()
+                    }
+                    // Bersihkan key terpilih jika item sudah tidak berada di daftar FAILED
+                    val selectedKey = sheetInteractionState.value.selectedKey
+                    if (selectedKey != null && state.selectedFailedItem == null) {
+                        sheetInteractionState.update { it.copy(selectedKey = null) }
+                    }
+                    _uiState.value = state
+                }
+        }
+    }
+
+    private fun clearManualSyncRequest() {
+        manualSyncResetJob?.cancel()
+        manualSyncState.update { it.copy(isRequested = false) }
+    }
+
+    /**
+     * Fallback hanya membersihkan status permintaan manual jika WorkManager tidak
+     * pernah memasuki status ENQUEUED maupun RUNNING setelah batas waktu singkat.
+     */
+    private fun scheduleManualSyncFallbackReset() {
+        manualSyncResetJob?.cancel()
+        manualSyncResetJob = viewModelScope.launch {
+            delay(MANUAL_SYNC_START_TIMEOUT_MS)
+            if (!lastObservedWorkRunning && !lastObservedOneTimeEnqueued) {
+                manualSyncState.update { it.copy(isRequested = false) }
+            }
+        }
+    }
+
+    private fun buildUiState(
+        children: List<Child>,
+        screenings: List<ActiveScreeningItem>,
+        sheetState: SheetInteractionState,
+        isOnline: Boolean,
+        workState: SyncWorkState,
+        manualState: ManualSyncState,
+        pullSyncAt: String?,
+    ): SyncUiState {
+        // Setiap baris profil anak dan skrining dihitung terpisah satu kali berdasarkan
+        // status sinkronisasinya sendiri di tabel masing-masing (tidak ada duplikasi).
+        val childQueueItems = children.mapNotNull { it.toQueueItemOrNull() }
+        val screeningQueueItems = screenings.mapNotNull { it.toQueueItemOrNull() }
+        val allQueueItems = childQueueItems + screeningQueueItems
+
+        val conflictItems = allQueueItems
+            .filter { it.status == SyncItemStatus.CONFLICT }
+            .sortedByNewest()
+        val failedItems = allQueueItems
+            .filter { it.status == SyncItemStatus.FAILED }
+            .sortedByNewest()
+        val syncingItems = allQueueItems
+            .filter { it.status == SyncItemStatus.SYNCING }
+            .sortedByNewest()
+        val pendingItems = allQueueItems
+            .filter { it.status == SyncItemStatus.PENDING }
+            .sortedByNewest()
+
+        val isSyncing = isOnline && (
+            workState.isRunning ||
+                syncingItems.isNotEmpty() ||
+                (manualState.isRequested && workState.isOneTimeEnqueued)
+            )
+
+        val lastSuccessfulSyncAt = resolveLatestTimestamp(
+            childSyncedTimestamps = children.mapNotNull { it.syncedAt },
+            screeningSyncedTimestamps = screenings.mapNotNull { it.screening.syncedAt },
+            pullSyncAt = pullSyncAt,
+        )
+
+        val selectedFailedItem = sheetState.selectedKey?.let { key ->
+            failedItems.firstOrNull { it.key == key }
+        }
+
+        return SyncUiState(
+            isLoading = false,
+            isOnline = isOnline,
+            isSyncing = isSyncing,
+            pendingCount = pendingItems.size,
+            syncingCount = syncingItems.size,
+            failedCount = failedItems.size,
+            conflictCount = conflictItems.size,
+            conflictItems = conflictItems,
+            failedItems = failedItems,
+            syncingItems = syncingItems,
+            pendingItems = pendingItems,
+            lastSuccessfulSyncAt = lastSuccessfulSyncAt,
+            errorMessage = null,
+            hasEnqueueError = manualState.hasEnqueueError,
+            hasRetryError = sheetState.hasRetryError,
+            selectedFailedItem = selectedFailedItem,
+            isRetryingFailedItem = sheetState.retryingKey != null,
+        )
+    }
+
+    private fun Child.toQueueItemOrNull(): SyncQueueItem? {
+        val status = syncStatus.toSyncItemStatusOrNull() ?: return null
+        return SyncQueueItem(
+            key = "CHILD_$childId",
+            entityType = SyncEntityType.CHILD,
+            entityId = childId,
+            childName = name,
+            timestampIso = updatedAt.ifBlank { createdAt.ifBlank { null } },
+            status = status,
+            lastSyncError = lastSyncError,
+        )
+    }
+
+    private fun ActiveScreeningItem.toQueueItemOrNull(): SyncQueueItem? {
+        val status = screening.syncStatus.toSyncItemStatusOrNull() ?: return null
+        return SyncQueueItem(
+            key = "SCREENING_${screening.screeningId}",
+            entityType = SyncEntityType.SCREENING,
+            entityId = screening.screeningId,
+            childName = childName,
+            timestampIso = screening.screenedAt.ifBlank { null },
+            status = status,
+            lastSyncError = screening.lastSyncError,
+        )
+    }
+
+    private fun String.toSyncItemStatusOrNull(): SyncItemStatus? = when (uppercase()) {
+        STATUS_PENDING -> SyncItemStatus.PENDING
+        STATUS_SYNCING -> SyncItemStatus.SYNCING
+        STATUS_FAILED -> SyncItemStatus.FAILED
+        STATUS_CONFLICT -> SyncItemStatus.CONFLICT
+        else -> null
+    }
+
+    private fun List<SyncQueueItem>.sortedByNewest(): List<SyncQueueItem> =
+        sortedWith(
+            compareByDescending<SyncQueueItem> { item ->
+                parseInstantOrNull(item.timestampIso)
+            }.thenByDescending { item ->
+                item.timestampIso.orEmpty()
+            },
+        )
+
+    private fun resolveLatestTimestamp(
+        childSyncedTimestamps: List<String>,
+        screeningSyncedTimestamps: List<String>,
+        pullSyncAt: String?,
+    ): String? {
+        val candidates = buildList {
+            addAll(childSyncedTimestamps)
+            addAll(screeningSyncedTimestamps)
+            if (!pullSyncAt.isNullOrBlank()) {
+                add(pullSyncAt)
+            }
+        }
+        return candidates
+            .mapNotNull { raw ->
+                parseInstantOrNull(raw)?.let { instant -> raw to instant }
+            }
+            .maxByOrNull { (_, instant) -> instant }
+            ?.first
+    }
+
+    private fun parseInstantOrNull(isoUtc: String?): Instant? {
+        if (isoUtc.isNullOrBlank()) return null
+        return runCatching { Instant.parse(isoUtc.trim()) }.getOrNull()
+    }
+
+    private data class ManualSyncState(
+        val isRequested: Boolean = false,
+        val hasEnqueueError: Boolean = false,
+    )
+
+    private data class SheetInteractionState(
+        val selectedKey: String? = null,
+        val retryingKey: String? = null,
+        val hasRetryError: Boolean = false,
+    )
+}

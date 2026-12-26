@@ -79,8 +79,9 @@ Penjelasan: "Tinggi" memakai Information karena bukan kondisi bahaya dan bukan h
 | `SYNCING` | Mengirim… | Information | `sync` (berputar) |
 | `SYNCED` | Terkirim | Success | `cloud_done` |
 | `FAILED` | Gagal dikirim | Error | `cloud_off` atau `sync_problem` |
+| `CONFLICT` | Konflik data | Warning | `warning` |
 
-Catatan penting: `SYNCED` hanya berarti server sudah menerima data. Label UI sengaja **"Terkirim"**, bukan "Selesai" atau "Diproses", sesuai NFR-REL-04.
+Catatan penting: `SYNCED` hanya berarti server sudah menerima data. Label UI sengaja **"Terkirim"**, bukan "Selesai" atau "Diproses", sesuai NFR-REL-04. `CONFLICT` menandakan perbedaan data lokal dan server yang membutuhkan tindakan manual Nakes.
 
 **Status sesi dan konektivitas** (MOB-02, masa tenggang 7 hari)
 
@@ -329,13 +330,19 @@ Aturan alur (selaras Gambar 5.4 dan UC-M03):
 
 Teks penegasan (wajib, tidak bisa ditutup): *"Hasil ini adalah alat bantu skrining awal dan bukan diagnosis. Keputusan tetap pada penilaian tenaga kesehatan."* (selaras batasan 5 di Tabel 4.8).
 
-### 9.2 Pusat Sinkronisasi
+### 9.2 Pusat Sinkronisasi (`SyncScreen`)
 
-- Satu bagian "Status Sinkronisasi" (di Beranda dan di Akun) yang menampilkan jumlah per status: Menunggu, Mengirim, Gagal.
-- Tombol **Tonal** *Sinkronkan Sekarang* (MOB-10). Nonaktif bila tidak ada data tertunda atau tidak ada koneksi, dengan alasan tertulis.
-- Item **FAILED**: tampilkan penyebab dalam bahasa manusia (dipetakan dari `error_code` di `last_sync_error`), dan bedakan dua kasus:
-  - **Percobaan otomatis habis** (5 kali) → tombol *Coba Lagi* (reset siklus percobaan).
-  - **Ditolak permanen** (`REJECTED`/`CONFLICT`) → tidak ada *Coba Lagi*. Profil: arahkan *Perbaiki Data*. Skrining: tampilkan alasan saja (immutable).
+- Kartu Ringkasan Sinkronisasi (`SyncSummaryCard`): Menampilkan 4 chip counter status (`Menunggu` / `PENDING`, `Mengirim` / `SYNCING`, `Perhatian` / `FAILED`, `Konflik` / `CONFLICT`).
+- Tombol **Tonal** *Sinkronkan Sekarang* (MOB-10). Aktif bila ada antrean `PENDING` dan perangkat terhubung ke internet (`isOnline = true`). Menampilkan indikator loading saat sinkronisasi berjalan.
+- Chip Status Offline (`OfflineStatusChip`): Tampil di `TopAppBar` saat perangkat tidak memiliki koneksi internet.
+- Pengelompokan antrean sinkronisasi:
+  - **Daftar Konflik Data (`CONFLICT`)**: Menampilkan profil anak yang berkonflik. Diklik untuk membuka layar penyelesaian konflik (`ConflictResolutionScreen`).
+  - **Daftar Perhatian (`FAILED`)**: Menampilkan item gagal. Diklik untuk membuka bottom sheet detail kegagalan (`SyncFailedItemBottomSheet`).
+  - **Daftar Mengirim (`SYNCING`)**: Menampilkan item yang sedang dalam alur pengiriman.
+  - **Daftar Menunggu (`PENDING`)**: Menampilkan item antrean lokal.
+- Bottom Sheet Item Gagal (`SyncFailedItemBottomSheet`):
+  - Tampilkan penyebab dalam bahasa manusia yang dipetakan dari `last_sync_error`.
+  - Sediakan tombol *Coba Lagi* untuk error sementara / retryable (yang mereset `sync_attempt_count = 0`).
   - Kasus `CHILD_INACTIVE`: "Profil anak dinonaktifkan sebelum data ini diterima server. Data tetap tersimpan di perangkat ini."
 
 ### 9.3 Profil Anak Nonaktif (`INACTIVE`)
@@ -357,6 +364,25 @@ Layar penuh saat penggunaan pertama: ilustrasi, ringkasan tiga poin (data yang d
 ### 9.6 Login (MOB-01)
 
 Email + kata sandi, tombol Primary. Tidak ada tautan "Daftar" (tidak ada pendaftaran mandiri); ganti dengan teks bantu: "Akun dibuat oleh admin Dinas Kesehatan." Login pertama tanpa internet menampilkan pesan Informasi spesifik (E2).
+
+### 9.7 Layar Penyelesaian Konflik OCC (`ConflictResolutionScreen`)
+
+- Dipanggil saat Nakes mengklik item `CONFLICT` di Sync Center via route `ConflictResolution(childId)`.
+- Menampilkan kartu identitas anak (`ConflictIdentityCard`) dan perbandingan 7 field secara side-by-side (`ConflictFieldComparisonCard`):
+  - Nama anak (`name`)
+  - Tanggal lahir (`dateOfBirth`)
+  - Jenis kelamin (`gender`)
+  - Alamat (`address`)
+  - Status profil (`recordStatus`)
+  - Waktu pembaruan (`updatedAt` lokal vs `serverUpdatedAt` server)
+  - Versi data (`serverVersion`)
+- Bagian Aksi Resolusi (`ConflictResolutionActionsSection`):
+  - **Opsi A (Gunakan Data Server)**: Mengabaikan editan lokal dan menerima snapshot dari server.
+  - **Opsi B (Pertahankan Data Lokal)**: Mempertahankan editan lokal Nakes dan menjadikan versi snapshot sebagai `base_version` baru untuk push berikutnya.
+- Dialog Konfirmasi (`ConflictConfirmationDialog`): Meminta konfirmasi eksplisit dari Nakes sebelum eksekusi resolusi.
+- Keamanan & Isolasi Transaksi:
+  - Tombol kembali pada app bar dinonaktifkan dan `BackHandler(enabled = isResolving)` memblokir gestures kembali selama transaksi resolusi konflik berlangsung untuk mencegah race condition.
+- Umpan Balik: Setelah transaksi berhasil, kembali ke `SyncScreen` dan menampilkan snackbar umpan balik ("Data dari server berhasil diterapkan" atau "Data lokal dipertahankan dan dijadwalkan ulang").
 
 ---
 
@@ -517,6 +543,7 @@ fun SyncStatus.style(): StatusStyle {
         SyncStatus.SYNCING -> StatusStyle("Mengirim…", R.drawable.ic_sync, s.infoContainer, s.onInfoContainer)
         SyncStatus.SYNCED -> StatusStyle("Terkirim", R.drawable.ic_cloud_done, s.successContainer, s.onSuccessContainer)
         SyncStatus.FAILED -> StatusStyle("Gagal dikirim", R.drawable.ic_sync_problem, e.errorContainer, e.onErrorContainer)
+        SyncStatus.CONFLICT -> StatusStyle("Konflik data", R.drawable.ic_warning, s.warningContainer, s.onWarningContainer)
     }
 }
 ```

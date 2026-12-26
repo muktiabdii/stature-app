@@ -12,6 +12,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.stature.app.R
 import com.stature.app.feature.auth.LoginScreen
 import com.stature.app.feature.auth.privacy.PrivacyConsentScreen
 import com.stature.app.feature.auth.region.AdministrativeRegionSetupScreen
@@ -19,7 +20,11 @@ import com.stature.app.feature.child.detail.ChildDetailScreen
 import com.stature.app.feature.child.form.ChildFormScreen
 import com.stature.app.feature.child.list.ChildListScreen
 import com.stature.app.feature.home.PlaceholderScreen
+import com.stature.app.feature.sync.conflict.ConflictResolutionOption
+import com.stature.app.feature.sync.conflict.ConflictResolutionScreen
 import kotlinx.coroutines.launch
+
+private const val CONFLICT_RESULT_MESSAGE_RES_KEY = "conflict_resolution_result_message_res"
 
 // ── Root NavHost ──────────────────────────────────────────────────────────────
 // AppNavHost adalah satu-satunya titik pendaftaran seluruh destination aplikasi.
@@ -115,6 +120,7 @@ fun AppNavHost(
             PlaceholderScreen(
                 onNavigateToChildList = { navController.navigate(ChildList) },
                 onNavigateToHistory = { navController.navigate(History) },
+                onNavigateToSync = { navController.navigate(Sync) },
             )
         }
 
@@ -191,7 +197,40 @@ fun AppNavHost(
                 },
             )
         }
-        composable<Sync> { /* TODO */ }
+        composable<Sync> { backStackEntry ->
+            val notificationMessageRes by backStackEntry.savedStateHandle
+                .getStateFlow<Int?>(CONFLICT_RESULT_MESSAGE_RES_KEY, null)
+                .collectAsStateWithLifecycle()
+
+            com.stature.app.feature.sync.SyncScreen(
+                onBackClick = { navController.popBackStack() },
+                notificationMessageRes = notificationMessageRes,
+                onNotificationShown = {
+                    backStackEntry.savedStateHandle[CONFLICT_RESULT_MESSAGE_RES_KEY] = null
+                },
+                onConflictClick = { childId ->
+                    navController.navigate(ConflictResolution(childId))
+                },
+            )
+        }
+
+        composable<ConflictResolution> { backStackEntry ->
+            backStackEntry.toRoute<ConflictResolution>()
+            ConflictResolutionScreen(
+                onBackClick = { navController.popBackStack() },
+                onResolutionSuccess = { option ->
+                    val messageRes = when (option) {
+                        ConflictResolutionOption.USE_SERVER -> R.string.conflict_result_use_server_success
+                        ConflictResolutionOption.KEEP_LOCAL -> R.string.conflict_result_keep_local_success
+                    }
+                    navController.previousBackStackEntry?.savedStateHandle?.set(
+                        CONFLICT_RESULT_MESSAGE_RES_KEY,
+                        messageRes,
+                    )
+                    navController.popBackStack()
+                },
+            )
+        }
         composable<Profile> { /* TODO */ }
     }
 }

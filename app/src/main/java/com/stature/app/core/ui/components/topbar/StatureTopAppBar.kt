@@ -41,6 +41,7 @@ fun StatureTopAppBar(
     title: String,
     modifier: Modifier = Modifier,
     onBackClick: (() -> Unit)? = null,
+    backEnabled: Boolean = true,
     onCloseClick: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     showDivider: Boolean = false,
@@ -59,11 +60,18 @@ fun StatureTopAppBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBackClick != null) {
-                IconButton(onClick = onBackClick) {
+                IconButton(
+                    onClick = onBackClick,
+                    enabled = backEnabled,
+                ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_back),
                         contentDescription = "Kembali",
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = if (backEnabled) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        },
                     )
                 }
                 Spacer(Modifier.width(8.dp))

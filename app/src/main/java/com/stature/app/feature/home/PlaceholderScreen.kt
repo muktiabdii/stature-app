@@ -18,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.stature.app.R
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
+import com.stature.app.core.ui.components.button.StatureSecondaryButton
 import com.stature.app.core.ui.theme.StatureTheme
 import com.stature.app.core.ui.theme.TealGreen
 
@@ -30,6 +31,7 @@ fun PlaceholderScreen(
     onNavigateToChildList: () -> Unit,
     modifier: Modifier = Modifier,
     onNavigateToHistory: () -> Unit = {},
+    onNavigateToSync: () -> Unit = {},
 ) {
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -71,6 +73,11 @@ fun PlaceholderScreen(
             StaturePrimaryButton(
                 text = "Riwayat Skrining Global",
                 onClick = onNavigateToHistory,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            StatureSecondaryButton(
+                text = stringResource(R.string.sync_screen_title),
+                onClick = onNavigateToSync,
             )
         }
     }

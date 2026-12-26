@@ -71,7 +71,8 @@ Maks 50 profil, 100 skrining. Server memproses profil dulu, tiap entitas indepen
       "name": "Budi",
       "date_of_birth": "2024-03-15",
       "gender": "MALE",
-      "address": "Jl. Melati No. 3"
+      "address": "Jl. Melati No. 3",
+      "base_version": 2
     }
   ],
   "screenings": [
@@ -90,6 +91,7 @@ Maks 50 profil, 100 skrining. Server memproses profil dulu, tiap entitas indepen
 }
 ```
 
+- `base_version`: `0` untuk profil baru lokal, positif untuk versi server yang diketahui, dihilangkan/null untuk data lama.
 - `GPS`: kirim `location`, tanpa `manual_region_code`.
 - `MANUAL`: kirim `manual_region_code`, tanpa `location`.
 - Jangan kirim `created_by_user_id`, `updated_by_user_id`, `assigned_region_code`.
@@ -106,7 +108,9 @@ Maks 50 profil, 100 skrining. Server memproses profil dulu, tiap entitas indepen
         "receipt_status": "ACCEPTED",
         "processing_status": "NOT_REQUIRED",
         "error_code": null,
-        "error_message": null
+        "error_message": null,
+        "server_version": 3,
+        "server_record": null
       }
     ],
     "screenings": [
@@ -127,18 +131,19 @@ Maks 50 profil, 100 skrining. Server memproses profil dulu, tiap entitas indepen
 - `change_id` hanya ada pada hasil `children`.
 - Respons tidak diterima = belum tersinkron; kirim ulang dengan ID yang sama.
 
-| `error_code` | `receipt_status` |
-|---|---|
-| `CHILD_INACTIVE` | `REJECTED` |
-| `CHILD_NOT_FOUND` | `REJECTED` |
-| `WORK_REGION_NOT_FOUND` | `REJECTED` |
-| `MANUAL_REGION_MISMATCH` | `REJECTED` |
-| `VALIDATION_ERROR` | `REJECTED` |
-| `SERVER_ERROR` | `REJECTED` |
-| `QUEUE_ENQUEUE_FAILED` | `ACCEPTED` (tetap `SYNCED`) |
-
-- `SERVER_ERROR` bersifat sementara tetapi berstatus `REJECTED`. Aplikasi memperlakukannya sebagai gagal sementara dan me-retry.
--  Kontrak backend menyebut `VALIDATION_FAILED` di satu tempat dan `VALIDATION_ERROR` di tabel. Cek kode backend.
+| `error_code` | `receipt_status` | Keterangan & Penanganan Aplikasi |
+|---|---|---|
+| `VERSION_CONFLICT` | `CONFLICT` | `base_version` tidak cocok dengan versi server. Membawa `server_version` & `server_record`. Disimpan ke `pending_server_changes` dan status lokal menjadi `CONFLICT`. |
+| `BASE_VERSION_REQUIRED` | `REJECTED` | Server mewajibkan `base_version`. Membawa `server_record`. Disimpan ke `pending_server_changes` dan status lokal menjadi `CONFLICT`. |
+| `IDEMPOTENCY_CONFLICT` | `CONFLICT` | `change_id` sama tetapi isi payload berbeda. Ditolak sebagai `FAILED`. |
+| `FORBIDDEN_REGION` | `REJECTED` | Wilayah kerja tidak berwenang. Ditolak sebagai `FAILED`. |
+| `CHILD_INACTIVE` | `REJECTED` | Profil anak nonaktif di server. Ditolak sebagai `FAILED`. |
+| `CHILD_NOT_FOUND` | `REJECTED` | Profil anak tidak ditemukan di server. Ditolak sebagai `FAILED`. |
+| `WORK_REGION_NOT_FOUND` | `REJECTED` | Wilayah kerja tidak ditemukan. Ditolak sebagai `FAILED`. |
+| `MANUAL_REGION_MISMATCH` | `REJECTED` | Wilayah manual tidak sesuai wilayah Nakes. |
+| `VALIDATION_ERROR` | `REJECTED` | Validasi payload gagal. Ditolak sebagai `FAILED`. |
+| `SERVER_ERROR` | `REJECTED` | Kesalahan internal server. Ditangani sebagai gagal sementara (retry maks 5x). |
+| `QUEUE_ENQUEUE_FAILED` | `ACCEPTED` | Antrean server gagal enqueue, tetapi penerimaan data diterima (`receipt_status = ACCEPTED`). Skrining tetap ditandai `SYNCED`. |
 
 ## GET `/sync/pull?cursor={cursor}`
 
@@ -154,7 +159,8 @@ Tanpa `cursor` = dari awal. Hanya profil di wilayah kerja Nakes.
       "gender": "MALE",
       "address": "Jl. Melati No. 3",
       "record_status": "ACTIVE",
-      "updated_at": "2026-11-12T03:10:00Z"
+      "updated_at": "2026-11-12T03:10:00Z",
+      "server_version": 3
     }
   ],
   "next_cursor": "opaque-string",
