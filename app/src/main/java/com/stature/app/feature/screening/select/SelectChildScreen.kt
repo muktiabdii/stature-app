@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +54,7 @@ import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.search.StatureSearchBar
+import com.stature.app.core.ui.components.skeleton.SelectChildSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.Charcoal
 import com.stature.app.core.ui.theme.DeepTeal
@@ -132,14 +132,7 @@ internal fun SelectChildScreenContent(
     ) { paddingValues ->
         when {
             uiState.isLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = DeepTeal)
-                }
+                SelectChildSkeleton(modifier = Modifier.padding(paddingValues))
             }
             !uiState.hasAnyActiveChild && uiState.errorMessage == null -> {
                 SelectChildEmptyState(

@@ -2,7 +2,6 @@ package com.stature.app.feature.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -33,6 +31,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
+import com.stature.app.core.ui.components.skeleton.HomeSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.OffWhite
@@ -115,14 +114,7 @@ internal fun HomeScreenContent(
         },
     ) { paddingValues ->
         if (uiState.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = DeepTeal)
-            }
+            HomeSkeleton(modifier = Modifier.padding(paddingValues))
             return@Scaffold
         }
 

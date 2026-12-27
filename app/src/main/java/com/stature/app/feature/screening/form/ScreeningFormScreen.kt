@@ -23,7 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +52,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.badge.StatureBadge
+import com.stature.app.core.ui.components.skeleton.ScreeningFormSkeleton
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
@@ -212,14 +212,7 @@ fun ScreeningFormScreen(
     ) { paddingValues ->
         when {
             uiState.isLoadingChild -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = DeepTeal)
-                }
+                ScreeningFormSkeleton(modifier = Modifier.padding(paddingValues))
             }
             uiState.childName.isBlank() -> {
                 Box(

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.skeleton.ConflictResolutionSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.StatureTheme
 import com.stature.app.domain.model.Child
@@ -119,14 +119,7 @@ internal fun ConflictResolutionScreenContent(
     ) { paddingValues ->
         when (val content = uiState.contentState) {
             ConflictContentState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = colorScheme.primary)
-                }
+                ConflictResolutionSkeleton(modifier = Modifier.padding(paddingValues))
             }
 
             is ConflictContentState.Error -> {

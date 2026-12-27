@@ -56,6 +56,7 @@ import com.stature.app.core.common.util.DateTimeUtils
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.pill.StatureStatusPill
+import com.stature.app.core.ui.components.skeleton.ProfileSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.DividerColor
@@ -125,14 +126,7 @@ internal fun ProfileScreenContent(
         },
     ) { paddingValues ->
         if (uiState.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = DeepTeal)
-            }
+            ProfileSkeleton(modifier = Modifier.padding(paddingValues))
             return@Scaffold
         }
 

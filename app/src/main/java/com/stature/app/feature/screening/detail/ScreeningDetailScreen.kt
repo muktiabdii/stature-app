@@ -27,6 +27,7 @@ import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.button.StatureSecondaryButton
 import com.stature.app.core.ui.components.empty.StatureEmptyState
+import com.stature.app.core.ui.components.skeleton.ScreeningDetailSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.*
 import com.stature.app.domain.model.Gender
@@ -63,12 +64,7 @@ fun ScreeningDetailScreen(
         bottomBar = { if (hasData) LockedFooter() },
     ) { padding ->
         when {
-            uiState.isLoading -> Box(
-                Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = DeepTeal)
-            }
+            uiState.isLoading -> ScreeningDetailSkeleton(modifier = Modifier.padding(padding))
 
             uiState.isNotFound || classification == null -> Box(
                 Modifier.fillMaxSize().padding(padding),

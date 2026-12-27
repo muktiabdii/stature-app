@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +38,7 @@ import com.stature.app.core.ui.components.button.StaturePrimaryButton
 import com.stature.app.core.ui.components.button.StatureSecondaryButton
 import com.stature.app.core.ui.components.child.StatureChildSummaryChip
 import com.stature.app.core.ui.components.empty.StatureEmptyState
+import com.stature.app.core.ui.components.skeleton.ScreeningResultSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.DividerColor
@@ -113,14 +113,7 @@ fun ScreeningResultScreen(
     ) { paddingValues ->
         when {
             uiState.isLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = DeepTeal)
-                }
+                ScreeningResultSkeleton(modifier = Modifier.padding(paddingValues))
             }
             uiState.isNotFound || uiState.classification == null -> {
                 Box(

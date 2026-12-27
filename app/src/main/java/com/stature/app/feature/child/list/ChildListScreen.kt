@@ -39,6 +39,7 @@ import com.stature.app.core.common.util.DateTimeUtils
 import com.stature.app.core.ui.components.badge.StatureBadge
 import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.search.StatureSearchBar
+import com.stature.app.core.ui.components.skeleton.ChildListSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.Charcoal
 import com.stature.app.core.ui.theme.DeepTeal
@@ -105,7 +106,7 @@ fun ChildListScreen(
         ) {
             when {
                 uiState.isLoading -> {
-                    ChildListLoadingSkeleton()
+                    ChildListSkeleton()
                 }
                 isDataEmpty -> {
                     Box(
@@ -164,71 +165,6 @@ fun ChildListScreen(
                                     )
                                 }
                             }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChildListLoadingSkeleton(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(Color(0xFFE5ECEB)),
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            repeat(4) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFE5ECEB)),
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.5f)
-                                    .height(16.dp)
-                                    .clip(MaterialTheme.shapes.extraSmall)
-                                    .background(Color(0xFFE5ECEB)),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.35f)
-                                    .height(12.dp)
-                                    .clip(MaterialTheme.shapes.extraSmall)
-                                    .background(Color(0xFFE5ECEB)),
-                            )
                         }
                     }
                 }

@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,6 +54,7 @@ import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.button.StatureSecondaryButton
 import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.pill.StatureStatusPill
+import com.stature.app.core.ui.components.skeleton.ChildDetailSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.Charcoal
 import com.stature.app.core.ui.theme.DeepTeal
@@ -112,14 +112,7 @@ fun ChildDetailScreen(
     ) { paddingValues ->
         when {
             uiState.isLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = DeepTeal)
-                }
+                ChildDetailSkeleton(modifier = Modifier.padding(paddingValues))
             }
             uiState.isNotFound || uiState.child == null -> {
                 Box(
