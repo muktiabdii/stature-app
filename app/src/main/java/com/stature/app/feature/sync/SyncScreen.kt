@@ -173,15 +173,6 @@ internal fun SyncScreenContent(
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
-            } else if (uiState.conflictCount > 0 && uiState.pendingCount == 0 && !uiState.isSyncing) {
-                item(key = "conflict_only_hint") {
-                    Text(
-                        text = stringResource(R.string.sync_conflict_only_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                }
             }
 
             if (uiState.errorMessage != null || uiState.hasEnqueueError || uiState.hasRetryError) {

@@ -90,7 +90,6 @@
     <string name="sync_screen_title">Kirim Data</string>
     <string name="sync_chip_offline">Tanpa internet</string>
     <string name="sync_offline_message">Tidak ada internet. Data akan dikirim otomatis ketika koneksi tersedia.</string>
-    <string name="sync_conflict_only_hint">Data konflik tidak dikirim otomatis. Selesaikan konflik terlebih dahulu.</string>
     <string name="sync_status_pending_label">Menunggu</string>
     <string name="sync_status_syncing_label">Mengirim</string>
     <string name="sync_status_failed_label">Gagal</string>
@@ -141,10 +140,10 @@
     <string name="conflict_screen_title">Selesaikan Konflik</string>
     <string name="conflict_status_badge">Konflik data</string>
     <string name="conflict_intro_message">Data profil di perangkat ini berbeda dengan data terbaru di server. Tinjau perbedaan lalu pilih data yang ingin digunakan.</string>
-    <string name="conflict_comparison_title">Perbandingan data</string>
-    <string name="conflict_source_local">Data di Perangkat</string>
-    <string name="conflict_source_server">Data di Server</string>
-    <string name="conflict_diff_badge">Berbeda</string>
+    <string name="conflict_differences_title">Perbedaan data (%1$d)</string>
+    <string name="conflict_same_title">Data yang sama</string>
+    <string name="conflict_source_local">Di perangkat ini</string>
+    <string name="conflict_source_server">Di server</string>
     <string name="conflict_value_unavailable">Tidak tersedia</string>
     <string name="conflict_field_name">Nama anak</string>
     <string name="conflict_field_dob">Tanggal lahir</string>

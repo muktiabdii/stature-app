@@ -70,7 +70,7 @@ fun GlobalScreeningItemCard(
         NutritionalStatus.NORMAL ->
             PillStyle("Normal", SuccessContainer, OnSuccessContainer, R.drawable.ic_check_circle)
         NutritionalStatus.TALL ->
-            PillStyle("Tinggi", InfoContainer, OnInfoContainer, R.drawable.ic_info_circle)
+            PillStyle("Tinggi", InfoContainer, OnInfoContainer, R.drawable.ic_ruler_measure)
     }
 
     val sync = when (screening.syncStatus) {

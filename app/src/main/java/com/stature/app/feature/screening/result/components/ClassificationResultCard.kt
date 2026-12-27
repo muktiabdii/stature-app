@@ -123,7 +123,7 @@ private fun NutritionalStatus.toCardStyle(): ClassificationCardStyle = when (thi
     NutritionalStatus.NORMAL -> ClassificationCardStyle(
         title = "Normal",
         description = "Tinggi badan anak sesuai ukuran umum untuk usianya.",
-        iconRes = R.drawable.ic_check_mark,
+        iconRes = R.drawable.ic_result_normal,
         container = Color(0xFFE3F2EC),
         border = Color(0xFFB8DFD1),
         accent = Color(0xFF2C6B55),
@@ -132,7 +132,7 @@ private fun NutritionalStatus.toCardStyle(): ClassificationCardStyle = when (thi
     NutritionalStatus.STUNTED -> ClassificationCardStyle(
         title = "Pendek",
         description = "Tinggi badan anak di bawah ukuran umum untuk usianya.",
-        iconRes = R.drawable.ic_warning_triangle,
+        iconRes = R.drawable.ic_result_stunted,
         container = Color(0xFFFCF0DA),
         border = Color(0xFFF6DCAB),
         accent = Color(0xFFE8A13B),
@@ -141,7 +141,7 @@ private fun NutritionalStatus.toCardStyle(): ClassificationCardStyle = when (thi
     NutritionalStatus.SEVERELY_STUNTED -> ClassificationCardStyle(
         title = "Sangat pendek",
         description = "Tinggi badan anak jauh di bawah ukuran umum untuk usianya.",
-        iconRes = R.drawable.ic_exclamation,
+        iconRes = R.drawable.ic_result_severely_stunted,
         container = Color(0xFFFBE6E6),
         border = Color(0xFFF3C2C2),
         accent = Color(0xFFB84545),
@@ -150,7 +150,7 @@ private fun NutritionalStatus.toCardStyle(): ClassificationCardStyle = when (thi
     NutritionalStatus.TALL -> ClassificationCardStyle(
         title = "Tinggi",
         description = "Tinggi badan anak di atas ukuran umum untuk usianya.",
-        iconRes = R.drawable.ic_ruler_measure,
+        iconRes = R.drawable.ic_result_tall,
         container = Color(0xFFE4ECF6),
         border = Color(0xFFBFD5ED),
         accent = Color(0xFF4A6E9E),

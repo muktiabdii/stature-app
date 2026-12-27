@@ -205,17 +205,13 @@ private fun ResultCard(classification: NutritionalStatus) {
                 Modifier.size(48.dp).background(Color.White.copy(alpha = 0.8f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                when (classification) {
-                    NutritionalStatus.SEVERELY_STUNTED -> Box(
-                        Modifier.size(22.dp).background(style.accent, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("!", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 14.sp)
-                    }
-                    NutritionalStatus.STUNTED -> Glyph(R.drawable.ic_warning_triangle, style.accent, 26)
-                    NutritionalStatus.NORMAL -> Glyph(R.drawable.ic_check_circle, style.accent, 26)
-                    NutritionalStatus.TALL -> Glyph(R.drawable.ic_info_circle, style.accent, 26)
+                val iconRes = when (classification) {
+                    NutritionalStatus.SEVERELY_STUNTED -> R.drawable.ic_result_severely_stunted
+                    NutritionalStatus.STUNTED -> R.drawable.ic_result_stunted
+                    NutritionalStatus.NORMAL -> R.drawable.ic_result_normal
+                    NutritionalStatus.TALL -> R.drawable.ic_result_tall
                 }
+                Glyph(iconRes, style.accent, 26)
             }
         }
     }

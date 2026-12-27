@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -158,7 +159,7 @@ fun ConflictIdentityCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = colorScheme.surface,
-        border = BorderStroke(1.dp, colorScheme.tertiary),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
@@ -212,10 +213,10 @@ fun ConflictIdentityCard(
 }
 
 /**
- * Kartu perbandingan adaptif (susun vertikal) untuk satu field.
+ * Kartu satu field yang berbeda antara data perangkat dan server.
  *
- * Susunan vertikal menjaga keterbacaan pada layar Android berukuran kecil
- * maupun saat ukuran font sistem diperbesar.
+ * Nilai disusun vertikal dalam dua blok tonal (perangkat dan server) agar tetap terbaca
+ * pada layar kecil maupun saat ukuran font sistem diperbesar (Design System §3, §10).
  */
 @Composable
 fun ConflictFieldComparisonCard(
@@ -224,105 +225,173 @@ fun ConflictFieldComparisonCard(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val statusColors = LocalStatusColors.current
-    val borderColor = if (comparison.isDifferent) {
-        colorScheme.tertiary
-    } else {
-        colorScheme.outlineVariant
-    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         color = colorScheme.surface,
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = stringResource(comparison.labelRes),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
-                )
-                if (comparison.isDifferent) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    StatureStatusPill(
-                        label = stringResource(R.string.conflict_diff_badge),
-                        containerColor = colorScheme.tertiaryContainer,
-                        contentColor = colorScheme.onTertiaryContainer,
-                    )
-                }
-            }
-
-            ConflictValueRow(
-                sourceLabel = stringResource(R.string.conflict_source_local),
-                sourceContainerColor = colorScheme.primaryContainer,
-                sourceContentColor = colorScheme.onPrimaryContainer,
-                value = comparison.localValue,
-                highlightValue = comparison.isDifferent,
+            Text(
+                text = stringResource(comparison.labelRes),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = colorScheme.onSurfaceVariant,
             )
-
-            HorizontalDivider(color = colorScheme.outlineVariant)
-
-            ConflictValueRow(
+            ConflictValueBlock(
+                sourceLabel = stringResource(R.string.conflict_source_local),
+                containerColor = colorScheme.primaryContainer,
+                contentColor = colorScheme.onPrimaryContainer,
+                value = comparison.localValue,
+            )
+            ConflictValueBlock(
                 sourceLabel = stringResource(R.string.conflict_source_server),
-                sourceContainerColor = statusColors.infoContainer,
-                sourceContentColor = statusColors.onInfoContainer,
+                containerColor = statusColors.infoContainer,
+                contentColor = statusColors.onInfoContainer,
                 value = comparison.serverValue,
-                highlightValue = comparison.isDifferent,
             )
         }
     }
 }
 
 @Composable
-private fun ConflictValueRow(
+private fun ConflictValueBlock(
     sourceLabel: String,
-    sourceContainerColor: Color,
-    sourceContentColor: Color,
+    containerColor: Color,
+    contentColor: Color,
     value: String,
-    highlightValue: Boolean,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .background(containerColor)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Surface(
-            shape = RoundedCornerShape(6.dp),
-            color = sourceContainerColor,
-        ) {
-            Text(
-                text = sourceLabel,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = sourceContentColor,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            )
-        }
+        Text(
+            text = sourceLabel,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = contentColor,
+        )
         Text(
             text = value,
             style = MaterialTheme.typography.bodyLarge,
-            fontWeight = if (highlightValue) FontWeight.SemiBold else FontWeight.Normal,
-            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            color = contentColor,
         )
     }
 }
 
 /**
- * Bagian pilihan tindakan resolusi konflik: Opsi A (Data Server) dan Opsi B (Data Lokal).
+ * Kartu ringkas untuk field yang nilainya sama di perangkat dan server.
  */
 @Composable
-fun ConflictResolutionActionsSection(
+fun ConflictSameFieldsCard(
+    comparisons: List<ConflictFieldComparison>,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, colorScheme.outlineVariant),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+        ) {
+            comparisons.forEachIndexed { index, comparison ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(comparison.labelRes),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = comparison.localValue,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = colorScheme.onSurface,
+                    )
+                }
+                if (index < comparisons.lastIndex) {
+                    HorizontalDivider(color = colorScheme.outlineVariant)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Penjelasan singkat dua pilihan penyelesaian konflik (tombol aksi ada di bottom bar).
+ */
+@Composable
+fun ConflictOptionsGuide(
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(colorScheme.primaryContainer)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ConflictOptionGuideItem(
+            title = stringResource(R.string.conflict_option_server_button),
+            description = stringResource(R.string.conflict_option_server_desc),
+        )
+        ConflictOptionGuideItem(
+            title = stringResource(R.string.conflict_option_local_button),
+            description = stringResource(R.string.conflict_option_local_desc),
+        )
+    }
+}
+
+@Composable
+private fun ConflictOptionGuideItem(
+    title: String,
+    description: String,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = colorScheme.onPrimaryContainer,
+        )
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colorScheme.onPrimaryContainer,
+        )
+    }
+}
+
+/**
+ * Bottom bar berisi aksi resolusi: Opsi A (Gunakan Data Server) sebagai tombol utama
+ * dan Opsi B (Pertahankan Data Lokal) sebagai tombol outline.
+ */
+@Composable
+fun ConflictResolutionBottomBar(
     resolvingOption: ConflictResolutionOption?,
     onSelectServer: () -> Unit,
     onSelectLocal: () -> Unit,
@@ -332,71 +401,29 @@ fun ConflictResolutionActionsSection(
     val isResolving = resolvingOption != null
 
     Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colorScheme.background),
     ) {
-        Text(
-            text = stringResource(R.string.conflict_options_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = colorScheme.onSurface,
+        HorizontalDivider(color = colorScheme.outlineVariant)
+        Column(
             modifier = Modifier
-                .padding(top = 4.dp)
-                .semantics { heading() },
-        )
-
-        // Opsi A — Gunakan Data Server
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            color = colorScheme.surface,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant),
+                .navigationBarsPadding()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.conflict_option_server_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                )
-                StaturePrimaryButton(
-                    text = stringResource(R.string.conflict_option_server_button),
-                    loadingText = stringResource(R.string.conflict_option_server_loading),
-                    isLoading = resolvingOption == ConflictResolutionOption.USE_SERVER,
-                    enabled = !isResolving,
-                    onClick = onSelectServer,
-                )
-            }
-        }
-
-        // Opsi B — Pertahankan Data Lokal
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.large,
-            color = colorScheme.surface,
-            border = BorderStroke(1.dp, colorScheme.outlineVariant),
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.conflict_option_local_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorScheme.onSurfaceVariant,
-                )
-                KeepLocalOutlinedButton(
-                    isLoading = resolvingOption == ConflictResolutionOption.KEEP_LOCAL,
-                    enabled = !isResolving,
-                    onClick = onSelectLocal,
-                )
-            }
+            StaturePrimaryButton(
+                text = stringResource(R.string.conflict_option_server_button),
+                loadingText = stringResource(R.string.conflict_option_server_loading),
+                isLoading = resolvingOption == ConflictResolutionOption.USE_SERVER,
+                enabled = !isResolving,
+                onClick = onSelectServer,
+            )
+            KeepLocalOutlinedButton(
+                isLoading = resolvingOption == ConflictResolutionOption.KEEP_LOCAL,
+                enabled = !isResolving,
+                onClick = onSelectLocal,
+            )
         }
     }
 }

@@ -368,7 +368,7 @@ Email + kata sandi, tombol Primary. Tidak ada tautan "Daftar" (tidak ada pendaft
 ### 9.7 Layar Penyelesaian Konflik OCC (`ConflictResolutionScreen`)
 
 - Dipanggil saat Nakes mengklik item `CONFLICT` di Sync Center via route `ConflictResolution(childId)`.
-- Menampilkan kartu identitas anak (`ConflictIdentityCard`) dan perbandingan 7 field secara side-by-side (`ConflictFieldComparisonCard`):
+- Menampilkan kartu identitas anak (`ConflictIdentityCard`, tanpa outline status) dan perbandingan 7 field. Field yang berbeda tampil sebagai kartu terpisah dengan dua blok tonal tersusun vertikal, Data di Perangkat dan Data di Server (`ConflictFieldComparisonCard`); field yang sama diringkas dalam satu kartu "Data yang sama" (`ConflictSameFieldsCard`). Field yang dibandingkan:
   - Nama anak (`name`)
   - Tanggal lahir (`dateOfBirth`)
   - Jenis kelamin (`gender`)
@@ -376,7 +376,7 @@ Email + kata sandi, tombol Primary. Tidak ada tautan "Daftar" (tidak ada pendaft
   - Status profil (`recordStatus`)
   - Waktu pembaruan (`updatedAt` lokal vs `serverUpdatedAt` server)
   - Versi data (`serverVersion`)
-- Bagian Aksi Resolusi (`ConflictResolutionActionsSection`):
+- Penjelasan pilihan (`ConflictOptionsGuide`) berada di konten, sedangkan tombol aksi dipasang tetap di bottom bar (`ConflictResolutionBottomBar`): Opsi A sebagai tombol Primary dan Opsi B sebagai tombol Outline:
   - **Opsi A (Gunakan Data Server)**: Mengabaikan editan lokal dan menerima snapshot dari server.
   - **Opsi B (Pertahankan Data Lokal)**: Mempertahankan editan lokal Nakes dan menjadikan versi snapshot sebagai `base_version` baru untuk push berikutnya.
 - Dialog Konfirmasi (`ConflictConfirmationDialog`): Meminta konfirmasi eksplisit dari Nakes sebelum eksekusi resolusi.

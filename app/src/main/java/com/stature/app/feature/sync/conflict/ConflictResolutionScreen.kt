@@ -38,7 +38,9 @@ import com.stature.app.feature.sync.conflict.components.ConflictConfirmationDial
 import com.stature.app.feature.sync.conflict.components.ConflictErrorState
 import com.stature.app.feature.sync.conflict.components.ConflictFieldComparisonCard
 import com.stature.app.feature.sync.conflict.components.ConflictIdentityCard
-import com.stature.app.feature.sync.conflict.components.ConflictResolutionActionsSection
+import com.stature.app.feature.sync.conflict.components.ConflictOptionsGuide
+import com.stature.app.feature.sync.conflict.components.ConflictResolutionBottomBar
+import com.stature.app.feature.sync.conflict.components.ConflictSameFieldsCard
 import com.stature.app.feature.sync.conflict.components.rememberConflictFieldComparisons
 import com.stature.app.feature.sync.conflict.components.resolveConflictErrorText
 
@@ -105,6 +107,15 @@ internal fun ConflictResolutionScreenContent(
                 backEnabled = !uiState.isResolving,
             )
         },
+        bottomBar = {
+            if (uiState.contentState is ConflictContentState.Ready) {
+                ConflictResolutionBottomBar(
+                    resolvingOption = uiState.resolvingOption,
+                    onSelectServer = { onOptionSelected(ConflictResolutionOption.USE_SERVER) },
+                    onSelectLocal = { onOptionSelected(ConflictResolutionOption.KEEP_LOCAL) },
+                )
+            }
+        },
     ) { paddingValues ->
         when (val content = uiState.contentState) {
             ConflictContentState.Loading -> {
@@ -135,12 +146,13 @@ internal fun ConflictResolutionScreenContent(
 
             is ConflictContentState.Ready -> {
                 val comparisons = rememberConflictFieldComparisons(content.data)
+                val differences = comparisons.filter { it.isDifferent }
+                val sameFields = comparisons.filterNot { it.isDifferent }
 
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(paddingValues)
-                        .navigationBarsPadding(),
+                        .padding(paddingValues),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -158,32 +170,37 @@ internal fun ConflictResolutionScreenContent(
                         ConflictIdentityCard(childName = content.data.localChild.name)
                     }
 
-                    item(key = "comparison_header") {
-                        Text(
-                            text = stringResource(R.string.conflict_comparison_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.onSurface,
-                            modifier = Modifier
-                                .padding(top = 4.dp)
-                                .semantics { heading() },
-                        )
+                    if (differences.isNotEmpty()) {
+                        item(key = "differences_header") {
+                            ConflictSectionTitle(
+                                text = stringResource(
+                                    R.string.conflict_differences_title,
+                                    differences.size,
+                                ),
+                            )
+                        }
+                        items(
+                            items = differences,
+                            key = { it.labelRes },
+                        ) { comparison ->
+                            ConflictFieldComparisonCard(comparison = comparison)
+                        }
                     }
 
-                    items(
-                        items = comparisons,
-                        key = { it.labelRes },
-                    ) { comparison ->
-                        ConflictFieldComparisonCard(comparison = comparison)
+                    if (sameFields.isNotEmpty()) {
+                        item(key = "same_header") {
+                            ConflictSectionTitle(text = stringResource(R.string.conflict_same_title))
+                        }
+                        item(key = "same_fields") {
+                            ConflictSameFieldsCard(comparisons = sameFields)
+                        }
                     }
 
-                    item(key = "resolution_actions") {
-                        ConflictResolutionActionsSection(
-                            resolvingOption = uiState.resolvingOption,
-                            onSelectServer = { onOptionSelected(ConflictResolutionOption.USE_SERVER) },
-                            onSelectLocal = { onOptionSelected(ConflictResolutionOption.KEEP_LOCAL) },
-                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                        )
+                    item(key = "options_header") {
+                        ConflictSectionTitle(text = stringResource(R.string.conflict_options_title))
+                    }
+                    item(key = "options_guide") {
+                        ConflictOptionsGuide()
                     }
                 }
             }
@@ -198,6 +215,22 @@ internal fun ConflictResolutionScreenContent(
             onDismiss = onDismissConfirmation,
         )
     }
+}
+
+@Composable
+private fun ConflictSectionTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier
+            .padding(top = 8.dp)
+            .semantics { heading() },
+    )
 }
 
 @Preview(showBackground = true, showSystemUi = true)

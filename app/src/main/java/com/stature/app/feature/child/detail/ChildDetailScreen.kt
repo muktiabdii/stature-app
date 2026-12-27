@@ -251,7 +251,7 @@ private fun ChildScreeningHistoryCard(
             "Normal", SuccessContainer, OnSuccessContainer, R.drawable.ic_check_circle,
         )
         NutritionalStatus.TALL -> ClassificationStyle(
-            "Tinggi", InfoContainer, OnInfoContainer, R.drawable.ic_info_circle,
+            "Tinggi", InfoContainer, OnInfoContainer, R.drawable.ic_ruler_measure,
         )
     }
 

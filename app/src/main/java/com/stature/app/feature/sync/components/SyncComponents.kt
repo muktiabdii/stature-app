@@ -283,11 +283,7 @@ fun SyncQueueItemCard(
     val cardOnClick = onClick.takeIf {
         item.status == SyncItemStatus.FAILED || item.status == SyncItemStatus.CONFLICT
     }
-    val borderColor = if (item.status == SyncItemStatus.CONFLICT) {
-        colorScheme.tertiary
-    } else {
-        colorScheme.outlineVariant
-    }
+    val borderColor = colorScheme.outlineVariant
 
     val cardContent: @Composable () -> Unit = {
         Row(
