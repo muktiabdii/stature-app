@@ -13,3 +13,5 @@
 .externalNativeBuild
 .cxx
 local.properties
+/docs/design
+/app/src/main/assets/design
