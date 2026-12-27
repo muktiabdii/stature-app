@@ -30,6 +30,7 @@ internal class LocalUserRepositoryImpl(
         userId: String,
         workRegionCode: String,
         lastLoginAt: String,
+        name: String?,
     ) {
         try {
             // Foreign Key constraint: local_user.work_region_code -> administrative_regions.region_code (RESTRICT).
@@ -50,6 +51,7 @@ internal class LocalUserRepositoryImpl(
                 userId = userId,
                 workRegionCode = workRegionCode,
                 lastLoginAt = lastLoginAt,
+                name = name?.trim()?.takeIf { it.isNotEmpty() },
             )
             localUserDao.upsert(entity)
         } catch (e: Exception) {

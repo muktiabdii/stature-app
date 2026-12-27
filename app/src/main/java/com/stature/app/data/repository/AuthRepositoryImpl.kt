@@ -68,6 +68,7 @@ internal class AuthRepositoryImpl(
                 userId = authResult.user.userId,
                 workRegionCode = authResult.user.workRegionCode,
                 lastLoginAt = Instant.now().toString(),
+                name = authResult.user.name,
             )
 
             AppResult.Success(authResult)

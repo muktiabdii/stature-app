@@ -49,6 +49,17 @@ object DatabaseModule {
         }
     }
 
+    /**
+     * Migrasi v2 -> v3:
+     * Menambahkan kolom `name` (nullable) pada tabel `local_user` untuk sapaan Nakes di Beranda.
+     * Data lama dipertahankan; nama terisi saat Nakes login berikutnya.
+     */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE local_user ADD COLUMN name TEXT DEFAULT NULL")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideStatureDatabase(
@@ -59,7 +70,7 @@ object DatabaseModule {
             StatureDatabase::class.java,
             "stature.db",
         )
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .addCallback(ForeignKeyCallback())
             .build()
 

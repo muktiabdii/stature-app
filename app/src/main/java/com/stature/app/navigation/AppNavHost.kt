@@ -1,25 +1,34 @@
 package com.stature.app.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.stature.app.R
+import com.stature.app.core.ui.components.navigation.StatureBottomNavBar
+import com.stature.app.core.ui.components.navigation.StatureNavTab
 import com.stature.app.feature.auth.LoginScreen
 import com.stature.app.feature.auth.privacy.PrivacyConsentScreen
 import com.stature.app.feature.auth.region.AdministrativeRegionSetupScreen
 import com.stature.app.feature.child.detail.ChildDetailScreen
 import com.stature.app.feature.child.form.ChildFormScreen
 import com.stature.app.feature.child.list.ChildListScreen
-import com.stature.app.feature.home.PlaceholderScreen
+import com.stature.app.feature.home.HomeScreen
 import com.stature.app.feature.sync.conflict.ConflictResolutionOption
 import com.stature.app.feature.sync.conflict.ConflictResolutionScreen
 import kotlinx.coroutines.launch
@@ -84,11 +93,52 @@ fun AppNavHost(
         }
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = initialRoute,
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val selectedNavTab = when {
+        currentDestination?.hasRoute<Home>() == true -> StatureNavTab.HOME
+        currentDestination?.hasRoute<ChildList>() == true -> StatureNavTab.CHILD
+        currentDestination?.hasRoute<History>() == true -> StatureNavTab.HISTORY
+        else -> null
+    }
+
+    val navigateToTab: (StatureNavTab) -> Unit = { tab ->
+        val route: Any? = when (tab) {
+            StatureNavTab.HOME -> Home
+            StatureNavTab.CHILD -> ChildList
+            StatureNavTab.HISTORY -> History
+            // Tab Akun belum memiliki layar; navigasi akan dihubungkan nanti.
+            StatureNavTab.ACCOUNT -> null
+        }
+        if (route != null && tab != selectedNavTab) {
+            navController.navigate(route) {
+                popUpTo(Home) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+
+    Scaffold(
         modifier = modifier,
-    ) {
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (selectedNavTab != null) {
+                StatureBottomNavBar(
+                    selectedTab = selectedNavTab,
+                    onTabSelected = navigateToTab,
+                )
+            }
+        },
+    ) { innerPadding ->
+        val bottomPadding = innerPadding.calculateBottomPadding()
+        NavHost(
+            navController = navController,
+            startDestination = initialRoute,
+            modifier = Modifier
+                .padding(bottom = bottomPadding)
+                .consumeWindowInsets(PaddingValues(bottom = bottomPadding)),
+        ) {
         composable<Auth> {
             LoginScreen(
                 onLoginSuccess = handleLoginSuccess,
@@ -117,10 +167,14 @@ fun AppNavHost(
         }
 
         composable<Home> {
-            PlaceholderScreen(
-                onNavigateToChildList = { navController.navigate(ChildList) },
-                onNavigateToHistory = { navController.navigate(History) },
+            HomeScreen(
+                // Layar pilih anak untuk Mulai Skrining belum tersedia; dibiarkan tanpa navigasi sementara.
+                onStartScreeningClick = {},
                 onNavigateToSync = { navController.navigate(Sync) },
+                onNavigateToHistory = { navigateToTab(StatureNavTab.HISTORY) },
+                onScreeningClick = { screeningId ->
+                    navController.navigate(ScreeningDetail(screeningId))
+                },
             )
         }
 
@@ -232,5 +286,6 @@ fun AppNavHost(
             )
         }
         composable<Profile> { /* TODO */ }
+        }
     }
 }

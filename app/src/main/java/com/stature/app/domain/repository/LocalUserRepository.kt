@@ -22,11 +22,13 @@ interface LocalUserRepository {
      * - user_id = ID dari respons login
      * - work_region_code = kode VILLAGE dari respons login
      * - last_login_at = sekarang
+     * - name = nama Nakes dari respons login (opsional)
      */
     suspend fun upsertLocalUser(
         userId: String,
         workRegionCode: String,
         lastLoginAt: String,
+        name: String? = null,
     )
 
     /**

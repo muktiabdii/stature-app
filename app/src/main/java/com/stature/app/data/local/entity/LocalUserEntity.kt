@@ -40,4 +40,11 @@ data class LocalUserEntity(
     /** Null sebelum login pertama; diperbarui tiap login berhasil. Format ISO 8601 UTC. */
     @ColumnInfo(name = "last_login_at")
     val lastLoginAt: String?,
+
+    /**
+     * Nama Nakes dari respons login, untuk sapaan di Beranda.
+     * Null untuk sesi lama (hasil migrasi) sampai Nakes login ulang.
+     */
+    @ColumnInfo(name = "name", defaultValue = "NULL")
+    val name: String? = null,
 )

@@ -82,6 +82,7 @@ Indeks: `parent_code`, `region_level`. Tanpa geometri. Simpan induk lebih dulu.
 | user_id | TEXT | PK |
 | work_region_code | TEXT | NOT NULL, FK |
 | last_login_at | TEXT | NULL |
+| name | TEXT | NULL (nama Nakes dari respons login; ditambahkan di skema v3, NULL untuk sesi lama sampai login ulang) |
 
 Token dan `expires_at` tidak disimpan di tabel ini; pakai penyimpanan aman.
 

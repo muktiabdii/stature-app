@@ -188,4 +188,60 @@
     <string name="conflict_error_invalid_snapshot_message">Snapshot data server tidak valid sehingga konflik belum dapat diselesaikan.</string>
     <string name="conflict_error_unexpected_title">Gagal memproses konflik</string>
     <string name="conflict_error_unexpected_message">Terjadi kesalahan tak terduga saat memuat atau menyelesaikan konflik. Coba kembali.</string>
+
+    <!-- Bottom Navigation Bar -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_child">Anak</string>
+    <string name="nav_history">Riwayat</string>
+    <string name="nav_account">Akun</string>
+
+    <!-- Home Screen -->
+    <string name="home_title">Beranda</string>
+    <string name="home_notification_cd">Notifikasi</string>
+    <string name="home_offline_chip">Tanpa internet</string>
+    <string name="home_offline_banner">Tidak ada internet. Anda tetap bisa skrining. Data dikirim otomatis saat tersambung.</string>
+    <string name="home_grace_banner">Anda perlu masuk ulang dalam %1$d hari. Sambungkan internet untuk masuk ulang.</string>
+    <string name="home_expired_banner">Masuk ulang diperlukan. Sambungkan internet untuk melanjutkan skrining.</string>
+    <string name="home_greeting_format">Halo, %1$s</string>
+    <string name="home_default_user_name">Nakes</string>
+    <string name="home_start_screening">Mulai Skrining</string>
+
+    <string name="home_sync_pending_title">%1$d data menunggu dikirim</string>
+    <string name="home_sync_attention_title">%1$d data perlu perhatian</string>
+    <string name="home_sync_sending_title">Sedang mengirim data\u2026</string>
+    <string name="home_sync_pending_subtitle_online">Tersimpan aman di lokal</string>
+    <string name="home_sync_pending_subtitle_offline">Akan dikirim otomatis</string>
+    <string name="home_sync_pending_subtitle_expired">Perlu masuk ulang dulu</string>
+    <string name="home_sync_sending_subtitle">Mohon tunggu sebentar</string>
+    <string name="home_sync_attention_subtitle">Tinjau data bermasalah</string>
+    <string name="home_sync_send_now">Kirim Data Sekarang</string>
+    <string name="home_sync_sending_button">Mengirim\u2026</string>
+    <string name="home_sync_view_detail">Lihat detail</string>
+    <string name="home_sync_all_sent">Semua data sudah terkirim</string>
+    <string name="home_sync_all_sent_subtitle">Tersimpan aman di server</string>
+    <string name="home_sync_last_synced_format">Sinkron: %1$s</string>
+    <string name="home_sync_last_synced_today_format">Sinkron: hari ini, %1$s</string>
+    <string name="home_sync_never_synced">Belum pernah sinkron</string>
+    <string name="home_sync_ready_title">Sistem siap merekam</string>
+    <string name="home_sync_ready_subtitle">Database lokal tersinkron</string>
+    <string name="home_sync_enqueue_error">Sinkronisasi belum dapat dimulai. Coba lagi melalui Lihat detail.</string>
+
+    <string name="home_recent_title">Skrining terakhir</string>
+    <string name="home_recent_see_all">Lihat semua</string>
+    <string name="home_recent_empty_title">Belum ada skrining</string>
+    <string name="home_recent_empty_subtitle">Mulai skrining pertama Anda dari tombol di atas.</string>
+    <string name="home_recent_today_format">Hari ini, %1$s</string>
+    <string name="home_recent_yesterday_format">Kemarin, %1$s</string>
+    <string name="home_recent_meta_format">%1$d bulan \u2022 %2$s \u2022 %3$s</string>
+    <string name="home_gender_male">Laki-laki</string>
+    <string name="home_gender_female">Perempuan</string>
+    <string name="home_sync_status_pending">Menunggu dikirim</string>
+    <string name="home_sync_status_local">Lokal</string>
+    <string name="home_sync_status_syncing">Mengirim\u2026</string>
+    <string name="home_sync_status_synced">Terkirim</string>
+    <string name="home_sync_status_failed">Gagal dikirim</string>
+    <string name="home_classification_severely_stunted">Sangat pendek</string>
+    <string name="home_classification_stunted">Pendek</string>
+    <string name="home_classification_normal">Normal</string>
+    <string name="home_classification_tall">Tinggi</string>
 </resources>

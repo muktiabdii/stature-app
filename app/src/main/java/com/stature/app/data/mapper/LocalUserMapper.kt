@@ -13,10 +13,12 @@ fun LocalUserEntity.toDomain(): LocalUser = LocalUser(
     userId = userId,
     workRegionCode = workRegionCode,
     lastLoginAt = lastLoginAt,
+    name = name,
 )
 
 fun LocalUser.toEntity(): LocalUserEntity = LocalUserEntity(
     userId = userId,
     workRegionCode = workRegionCode,
     lastLoginAt = lastLoginAt,
+    name = name,
 )
