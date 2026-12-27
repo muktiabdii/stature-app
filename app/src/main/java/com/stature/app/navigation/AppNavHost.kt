@@ -29,6 +29,7 @@ import com.stature.app.feature.child.detail.ChildDetailScreen
 import com.stature.app.feature.child.form.ChildFormScreen
 import com.stature.app.feature.child.list.ChildListScreen
 import com.stature.app.feature.home.HomeScreen
+import com.stature.app.feature.screening.select.SelectChildScreen
 import com.stature.app.feature.sync.conflict.ConflictResolutionOption
 import com.stature.app.feature.sync.conflict.ConflictResolutionScreen
 import kotlinx.coroutines.launch
@@ -168,12 +169,21 @@ fun AppNavHost(
 
         composable<Home> {
             HomeScreen(
-                // Layar pilih anak untuk Mulai Skrining belum tersedia; dibiarkan tanpa navigasi sementara.
-                onStartScreeningClick = {},
+                onStartScreeningClick = { navController.navigate(ScreeningSelectChild) },
                 onNavigateToSync = { navController.navigate(Sync) },
                 onNavigateToHistory = { navigateToTab(StatureNavTab.HISTORY) },
                 onScreeningClick = { screeningId ->
                     navController.navigate(ScreeningDetail(screeningId))
+                },
+            )
+        }
+
+        composable<ScreeningSelectChild> {
+            SelectChildScreen(
+                onBackClick = { navController.popBackStack() },
+                onAddChildClick = { navController.navigate(ChildAdd) },
+                onProceedClick = { childId ->
+                    navController.navigate(Screening(childId))
                 },
             )
         }

@@ -244,4 +244,22 @@
     <string name="home_classification_stunted">Pendek</string>
     <string name="home_classification_normal">Normal</string>
     <string name="home_classification_tall">Tinggi</string>
+
+    <!-- Select Child for Screening Screen -->
+    <string name="select_child_title">Pilih Anak</string>
+    <string name="select_child_search_placeholder">Cari nama anak</string>
+    <string name="select_child_section_header">DAFTAR ANAK (%1$d)</string>
+    <string name="select_child_hint_pick_one">Pilih satu</string>
+    <string name="select_child_selected_count">1 anak terpilih</string>
+    <string name="select_child_add_link">Anak belum terdaftar? Tambah data anak</string>
+    <string name="select_child_next_button">Lanjut</string>
+    <string name="select_child_empty_title">Belum ada data anak</string>
+    <string name="select_child_empty_subtitle">Tambahkan data anak dulu sebelum skrining.</string>
+    <string name="select_child_empty_button">Tambah Anak</string>
+    <string name="select_child_search_empty_title">Anak tidak ditemukan</string>
+    <string name="select_child_search_empty_subtitle">Coba kata kunci lain atau tambahkan data anak baru.</string>
+    <string name="select_child_meta_format">%1$d bulan \u00B7 %2$s</string>
+    <string name="select_child_gender_male">Laki-laki</string>
+    <string name="select_child_gender_female">Perempuan</string>
+    <string name="select_child_load_error">Gagal memuat daftar anak.</string>
 </resources>

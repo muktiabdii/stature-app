@@ -41,6 +41,10 @@ data class ChildDetail(val childId: String)
 @Serializable
 data class ChildEdit(val childId: String)
 
+/** Pilih satu anak aktif sebelum membuka formulir skrining dari Beranda. */
+@Serializable
+object ScreeningSelectChild
+
 /** Alur skrining antropometri untuk anak tertentu. */
 @Serializable
 data class Screening(val childId: String)
