@@ -2,6 +2,7 @@ package com.stature.app.feature.sync.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -393,19 +394,11 @@ fun SyncAllDoneEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(96.dp)
-                .background(color = colorScheme.primaryContainer, shape = CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_cloud_done),
-                contentDescription = null,
-                tint = colorScheme.primary,
-                modifier = Modifier.size(48.dp),
-            )
-        }
+        Image(
+            painter = painterResource(R.drawable.ic_all_synced),
+            contentDescription = null,
+            modifier = Modifier.size(96.dp),
+        )
         Spacer(modifier = Modifier.height(20.dp))
         Text(
             text = stringResource(R.string.sync_empty_title),
