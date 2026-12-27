@@ -29,6 +29,8 @@ import com.stature.app.feature.child.detail.ChildDetailScreen
 import com.stature.app.feature.child.form.ChildFormScreen
 import com.stature.app.feature.child.list.ChildListScreen
 import com.stature.app.feature.home.HomeScreen
+import com.stature.app.feature.profile.ProfileScreen
+import com.stature.app.feature.profile.privacy.PrivacyScreen
 import com.stature.app.feature.screening.select.SelectChildScreen
 import com.stature.app.feature.sync.conflict.ConflictResolutionOption
 import com.stature.app.feature.sync.conflict.ConflictResolutionScreen
@@ -100,18 +102,18 @@ fun AppNavHost(
         currentDestination?.hasRoute<Home>() == true -> StatureNavTab.HOME
         currentDestination?.hasRoute<ChildList>() == true -> StatureNavTab.CHILD
         currentDestination?.hasRoute<History>() == true -> StatureNavTab.HISTORY
+        currentDestination?.hasRoute<Profile>() == true -> StatureNavTab.ACCOUNT
         else -> null
     }
 
     val navigateToTab: (StatureNavTab) -> Unit = { tab ->
-        val route: Any? = when (tab) {
+        val route: Any = when (tab) {
             StatureNavTab.HOME -> Home
             StatureNavTab.CHILD -> ChildList
             StatureNavTab.HISTORY -> History
-            // Tab Akun belum memiliki layar; navigasi akan dihubungkan nanti.
-            StatureNavTab.ACCOUNT -> null
+            StatureNavTab.ACCOUNT -> Profile
         }
-        if (route != null && tab != selectedNavTab) {
+        if (tab != selectedNavTab) {
             navController.navigate(route) {
                 popUpTo(Home) { saveState = true }
                 launchSingleTop = true
@@ -295,7 +297,23 @@ fun AppNavHost(
                 },
             )
         }
-        composable<Profile> { /* TODO */ }
+        composable<Profile> {
+            ProfileScreen(
+                onNavigateToSync = { navController.navigate(Sync) },
+                onPrivacyClick = { navController.navigate(PrivacyInfo) },
+                onLogoutSuccess = {
+                    navController.navigate(Auth) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+            )
+        }
+
+        composable<PrivacyInfo> {
+            PrivacyScreen(
+                onBackClick = { navController.popBackStack() },
+            )
+        }
         }
     }
 }

@@ -26,4 +26,11 @@ interface AuthRepository {
      * Password tidak disimpan secara persisten dalam kondisi apapun.
      */
     suspend fun login(email: String, password: String): AppResult<AuthResult, LoginError>
+
+    /**
+     * Menghapus sesi lokal (token aman, `local_user`, dan background sync).
+     *
+     * Data profil anak dan riwayat skrining lokal tetap tersimpan (docs/domain-rules.md §1).
+     */
+    suspend fun logout()
 }

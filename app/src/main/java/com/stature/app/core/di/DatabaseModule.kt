@@ -60,6 +60,17 @@ object DatabaseModule {
         }
     }
 
+    /**
+     * Migrasi v3 -> v4:
+     * Menambahkan kolom `email` (nullable) pada tabel `local_user` untuk ditampilkan di layar Akun.
+     * Data lama dipertahankan; email terisi saat Nakes login berikutnya.
+     */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE local_user ADD COLUMN email TEXT DEFAULT NULL")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideStatureDatabase(
@@ -70,7 +81,7 @@ object DatabaseModule {
             StatureDatabase::class.java,
             "stature.db",
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .addCallback(ForeignKeyCallback())
             .build()
 

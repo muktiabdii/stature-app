@@ -72,3 +72,7 @@ data class ConflictResolution(val childId: String)
 /** Profil dan pengaturan akun Nakes. */
 @Serializable
 object Profile
+
+/** Informasi privasi dan pengelolaan data pada aplikasi Stature. */
+@Serializable
+object PrivacyInfo

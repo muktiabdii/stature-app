@@ -47,4 +47,11 @@ data class LocalUserEntity(
      */
     @ColumnInfo(name = "name", defaultValue = "NULL")
     val name: String? = null,
+
+    /**
+     * Email Nakes dari respons login, untuk ditampilkan di layar Akun.
+     * Null untuk sesi lama (hasil migrasi) sampai Nakes login ulang.
+     */
+    @ColumnInfo(name = "email", defaultValue = "NULL")
+    val email: String? = null,
 )

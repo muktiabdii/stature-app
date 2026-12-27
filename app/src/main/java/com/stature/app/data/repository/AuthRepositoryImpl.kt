@@ -69,6 +69,7 @@ internal class AuthRepositoryImpl(
                 workRegionCode = authResult.user.workRegionCode,
                 lastLoginAt = Instant.now().toString(),
                 name = authResult.user.name,
+                email = authResult.user.email,
             )
 
             AppResult.Success(authResult)
@@ -77,6 +78,11 @@ internal class AuthRepositoryImpl(
             tokenStorage.clearAll()
             AppResult.Failure(LoginError.Unknown(e))
         }
+    }
+
+    override suspend fun logout() {
+        tokenStorage.clearAll()
+        localUserRepository.deleteLocalUser()
     }
 
     companion object {

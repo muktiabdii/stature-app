@@ -262,4 +262,69 @@
     <string name="select_child_gender_male">Laki-laki</string>
     <string name="select_child_gender_female">Perempuan</string>
     <string name="select_child_load_error">Gagal memuat daftar anak.</string>
+
+    <!-- Profile / Account Screen -->
+    <string name="profile_title">Akun</string>
+    <string name="profile_default_name">Nakes</string>
+    <string name="profile_work_region_label">Wilayah kerja</string>
+    <string name="profile_last_sync_label">Terakhir kirim data</string>
+    <string name="profile_last_sync_empty">Belum pernah kirim data</string>
+    <string name="profile_region_empty">-</string>
+    <string name="profile_menu_sync">Kirim data</string>
+    <string name="profile_menu_privacy">Informasi privasi</string>
+    <string name="profile_sync_badge_pending">%1$d menunggu</string>
+    <string name="profile_sync_badge_syncing">Mengirim\u2026</string>
+    <string name="profile_sync_badge_attention">%1$d perhatian</string>
+    <string name="profile_logout_button">Keluar</string>
+    <string name="profile_logout_dialog_title">Keluar dari akun?</string>
+    <string name="profile_logout_dialog_queue_tag">ANTREAN LURING AKTIF</string>
+    <string name="profile_logout_dialog_queue_prefix">Masih ada </string>
+    <string name="profile_logout_dialog_queue_count">%1$d data</string>
+    <string name="profile_logout_dialog_queue_suffix"> yang belum terkirim. Jika Anda keluar, data tetap tersimpan di HP ini, tetapi baru terkirim setelah Anda masuk lagi dan ada internet.</string>
+    <string name="profile_logout_dialog_clean_message">Data profil dan riwayat skrining tetap tersimpan di HP ini. Anda dapat masuk kembali kapan saja.</string>
+    <string name="profile_logout_dialog_cancel">Batal</string>
+    <string name="profile_logout_dialog_confirm">Keluar</string>
+    <string name="profile_logout_error">Gagal keluar dari akun. Coba lagi.</string>
+
+    <!-- Privacy & Data Screen -->
+    <string name="privacy_info_title">Privasi dan Data</string>
+    <string name="privacy_summary_title">Data Anda, Tanggung Jawab Kami</string>
+    <string name="privacy_summary_desc">Stature mencatat data balita dan hasil pemeriksaan untuk membantu pemantauan dan deteksi dini stunting.</string>
+    <string name="privacy_summary_point_ai">Hasil pemeriksaan dihitung langsung di HP.</string>
+    <string name="privacy_summary_point_local">Data tersimpan di HP agar tetap bisa dipakai tanpa internet.</string>
+    <string name="privacy_summary_point_sync">Data dikirim ke server saat internet tersedia.</string>
+
+    <string name="privacy_section_managed_data">Data yang Dikelola</string>
+    <string name="privacy_data_child_title">Data Profil Balita</string>
+    <string name="privacy_data_child_desc">Digunakan untuk mencatat identitas dasar balita yang diperiksa.</string>
+    <string name="privacy_data_child_item_1">Nama balita.</string>
+    <string name="privacy_data_child_item_2">Tanggal lahir.</string>
+    <string name="privacy_data_child_item_3">Jenis kelamin.</string>
+    <string name="privacy_data_child_item_4">Alamat tempat tinggal.</string>
+    <string name="privacy_data_child_item_5">Desa atau kelurahan.</string>
+
+    <string name="privacy_data_screening_title">Data Pemeriksaan</string>
+    <string name="privacy_data_screening_desc">Digunakan untuk memantau pertumbuhan balita dan melihat sebaran pemeriksaan di wilayah kerja Anda.</string>
+    <string name="privacy_data_screening_item_1">Usia (bulan), jenis kelamin, dan tinggi atau panjang badan.</string>
+    <string name="privacy_data_screening_item_2">Hasil skrining status gizi.</string>
+    <string name="privacy_data_screening_item_3">Waktu pemeriksaan.</string>
+    <string name="privacy_data_screening_item_4">Lokasi pemeriksaan, jika tersedia dan digunakan.</string>
+
+    <string name="privacy_data_account_title">Data Akun</string>
+    <string name="privacy_data_account_desc">Digunakan untuk memastikan hanya petugas berwenang yang dapat mengakses dan mengirim data sesuai wilayah kerjanya.</string>
+    <string name="privacy_data_account_item_1">Nama dan alamat email akun Anda (jika tersedia).</string>
+    <string name="privacy_data_account_item_2">Status masuk akun di HP ini.</string>
+    <string name="privacy_data_account_item_3">Wilayah kerja yang ditugaskan.</string>
+
+    <string name="privacy_section_processing">Bagaimana Data Diproses?</string>
+    <string name="privacy_process_ai_title">Dihitung Langsung di HP</string>
+    <string name="privacy_process_ai_desc">Stature memproses hasil skrining langsung di HP Anda, sehingga pemeriksaan tetap berjalan lancar meski tanpa internet.</string>
+    <string name="privacy_process_local_title">Tersimpan di HP</string>
+    <string name="privacy_process_local_desc">Data balita dan hasil pemeriksaan tersimpan di HP ini agar Anda tetap dapat melihat riwayat dan mencatat pemeriksaan saat offline.</string>
+    <string name="privacy_process_sync_title">Dikirim Saat Online</string>
+    <string name="privacy_process_sync_desc">Data akan dikirim ke server ketika HP terhubung internet. Data yang belum terkirim akan menunggu hingga koneksi kembali tersedia.</string>
+
+    <string name="privacy_app_version_format">Versi %1$s</string>
+    <string name="privacy_expand_cd">Tampilkan rincian</string>
+    <string name="privacy_collapse_cd">Sembunyikan rincian</string>
 </resources>

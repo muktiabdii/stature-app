@@ -14,6 +14,7 @@ fun LocalUserEntity.toDomain(): LocalUser = LocalUser(
     workRegionCode = workRegionCode,
     lastLoginAt = lastLoginAt,
     name = name,
+    email = email,
 )
 
 fun LocalUser.toEntity(): LocalUserEntity = LocalUserEntity(
@@ -21,4 +22,5 @@ fun LocalUser.toEntity(): LocalUserEntity = LocalUserEntity(
     workRegionCode = workRegionCode,
     lastLoginAt = lastLoginAt,
     name = name,
+    email = email,
 )

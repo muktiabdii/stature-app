@@ -16,4 +16,5 @@ data class LocalUser(
     val workRegionCode: String,
     val lastLoginAt: String?,
     val name: String? = null,
+    val email: String? = null,
 )
