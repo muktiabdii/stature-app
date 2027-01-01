@@ -6,18 +6,23 @@ import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.clock.AppClock
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.core.common.result.AppResult
+import com.stature.app.core.common.util.DEFAULT_MIN_LOADING_DURATION_MS
 import com.stature.app.core.common.util.DateTimeUtils
+import com.stature.app.core.common.util.awaitMinimumLoadingDuration
+import com.stature.app.core.common.util.defaultMonotonicMillis
 import com.stature.app.domain.location.LocationError
 import com.stature.app.domain.location.LocationProvider
+import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.LocalUserRepository
+import com.stature.app.domain.usecase.CheckSessionUseCase
 import com.stature.app.domain.usecase.GetChildDetailUseCase
 import com.stature.app.domain.usecase.PerformScreeningError
 import com.stature.app.domain.usecase.PerformScreeningUseCase
 import com.stature.app.domain.usecase.ScreeningLocationInput
 import com.stature.app.feature.screening.form.components.LocationMode
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +38,12 @@ import javax.inject.Inject
  * State tambahan form skrining: input manual usia & jenis kelamin (sesuai Hi-Fi),
  * serta penanda dialog / bottom sheet yang sedang tampil.
  */
+/** Jenis error pada dialog kegagalan submit skrining. */
+enum class CalculationErrorKind {
+    INFERENCE,
+    SAVE,
+}
+
 data class ScreeningFormExtras(
     val ageInput: String = "",
     val ageError: String? = null,
@@ -40,7 +51,7 @@ data class ScreeningFormExtras(
     val genderInput: String = "",
     val showLocationPermissionDialog: Boolean = false,
     val showRegionSheet: Boolean = false,
-    val showCalculationErrorDialog: Boolean = false,
+    val calculationErrorKind: CalculationErrorKind? = null,
     val isSessionExpired: Boolean = false,
 ) {
     val ageMonths: Int? get() = ageInput.toIntOrNull()
@@ -61,6 +72,7 @@ private const val SESSION_EXPIRED_MESSAGE =
 class ScreeningFormViewModel @Inject constructor(
     private val getChildDetailUseCase: GetChildDetailUseCase,
     private val performScreeningUseCase: PerformScreeningUseCase,
+    private val checkSessionUseCase: CheckSessionUseCase,
     private val locationProvider: LocationProvider,
     private val localUserRepository: LocalUserRepository,
     private val administrativeRegionRepository: AdministrativeRegionRepository,
@@ -78,74 +90,116 @@ class ScreeningFormViewModel @Inject constructor(
     val extras: StateFlow<ScreeningFormExtras> = _extras.asStateFlow()
 
     private var permissionPromptShown = false
+    internal var elapsedMillisProvider: () -> Long = ::defaultMonotonicMillis
 
     init {
+        refreshSessionStatus()
         loadChildAndRegionData()
         fetchGpsLocation()
     }
 
+    /**
+     * Memeriksa status sesi melalui [CheckSessionUseCase] saat form dibuka atau kembali aktif.
+     */
+    fun refreshSessionStatus() {
+        viewModelScope.launch(dispatchers.io) {
+            val isExpired = when (checkSessionUseCase()) {
+                is SessionStatus.Active,
+                is SessionStatus.OfflineGracePeriod,
+                -> false
+                is SessionStatus.Expired,
+                is SessionStatus.Unauthenticated,
+                -> true
+            }
+            if (isExpired) {
+                _uiState.update { it.copy(errorMessage = SESSION_EXPIRED_MESSAGE) }
+                _extras.update { it.copy(isSessionExpired = true) }
+            } else {
+                _extras.update { it.copy(isSessionExpired = false) }
+                _uiState.update { current ->
+                    if (current.errorMessage == SESSION_EXPIRED_MESSAGE) {
+                        current.copy(errorMessage = null)
+                    } else {
+                        current
+                    }
+                }
+            }
+        }
+    }
+
     private fun loadChildAndRegionData() {
         viewModelScope.launch(dispatchers.io) {
-            _uiState.update { it.copy(isLoadingChild = true) }
-            val child = getChildDetailUseCase(childIdArg).firstOrNull()
-            val user = localUserRepository.getLocalUser()
+            _uiState.update { it.copy(isLoadingChild = true, errorMessage = null) }
+            try {
+                val child = getChildDetailUseCase(childIdArg).firstOrNull()
+                val user = localUserRepository.getLocalUser()
 
-            if (child == null) {
+                if (child == null) {
+                    _uiState.update {
+                        it.copy(
+                            isLoadingChild = false,
+                            errorMessage = "Profil anak tidak ditemukan.",
+                        )
+                    }
+                    return@launch
+                }
+
+                val today = clock.now().atZone(ZoneId.systemDefault()).toLocalDate()
+                val dobDate = try {
+                    LocalDate.parse(child.dateOfBirth.trim())
+                } catch (_: Exception) {
+                    null
+                }
+
+                val (ageMonths, ageText, isAgeInvalid) = if (dobDate != null && !dobDate.isAfter(today)) {
+                    val period = Period.between(dobDate, today)
+                    val months = (period.years * 12) + period.months
+                    val invalid = months !in 0..60
+                    val text = when {
+                        period.years > 0 && period.months > 0 -> "${period.years} tahun ${period.months} bulan ($months bulan)"
+                        period.years > 0 -> "${period.years} tahun ($months bulan)"
+                        else -> "$months bulan"
+                    }
+                    Triple(months, text, invalid)
+                } else {
+                    Triple(null, null, true)
+                }
+
+                val workRegionCode = user?.workRegionCode.orEmpty()
+                val workRegionText = if (workRegionCode.isNotBlank()) {
+                    administrativeRegionRepository.resolveRegionHierarchy(workRegionCode)
+                } else {
+                    ""
+                }
+
                 _uiState.update {
                     it.copy(
                         isLoadingChild = false,
-                        errorMessage = "Profil anak tidak ditemukan.",
+                        childName = child.name,
+                        gender = child.gender,
+                        dateOfBirthIso = child.dateOfBirth,
+                        displayDateOfBirth = DateTimeUtils.formatIndonesianDate(child.dateOfBirth),
+                        ageMonths = ageMonths,
+                        ageText = ageText,
+                        isChildInactive = child.recordStatus != "ACTIVE",
+                        isAgeInvalid = isAgeInvalid,
+                        workRegionCode = workRegionCode,
+                        workRegionText = workRegionText,
                     )
                 }
-                return@launch
-            }
-
-            val today = clock.now().atZone(ZoneId.systemDefault()).toLocalDate()
-            val dobDate = try {
-                LocalDate.parse(child.dateOfBirth.trim())
-            } catch (_: Exception) {
-                null
-            }
-
-            val (ageMonths, ageText, isAgeInvalid) = if (dobDate != null && !dobDate.isAfter(today)) {
-                val period = Period.between(dobDate, today)
-                val months = (period.years * 12) + period.months
-                val invalid = months !in 0..60
-                val text = when {
-                    period.years > 0 && period.months > 0 -> "${period.years} tahun ${period.months} bulan ($months bulan)"
-                    period.years > 0 -> "${period.years} tahun ($months bulan)"
-                    else -> "$months bulan"
+                // Jenis kelamin awal mengikuti profil anak, tetapi tetap bisa diubah di form.
+                _extras.update { current ->
+                    if (current.genderInput.isBlank()) current.copy(genderInput = child.gender.name) else current
                 }
-                Triple(months, text, invalid)
-            } else {
-                Triple(null, null, true)
-            }
-
-            val workRegionCode = user?.workRegionCode.orEmpty()
-            val workRegionText = if (workRegionCode.isNotBlank()) {
-                administrativeRegionRepository.resolveRegionHierarchy(workRegionCode)
-            } else {
-                ""
-            }
-
-            _uiState.update {
-                it.copy(
-                    isLoadingChild = false,
-                    childName = child.name,
-                    gender = child.gender,
-                    dateOfBirthIso = child.dateOfBirth,
-                    displayDateOfBirth = DateTimeUtils.formatIndonesianDate(child.dateOfBirth),
-                    ageMonths = ageMonths,
-                    ageText = ageText,
-                    isChildInactive = child.recordStatus != "ACTIVE",
-                    isAgeInvalid = isAgeInvalid,
-                    workRegionCode = workRegionCode,
-                    workRegionText = workRegionText,
-                )
-            }
-            // Jenis kelamin awal mengikuti profil anak, tetapi tetap bisa diubah di form.
-            _extras.update { current ->
-                if (current.genderInput.isBlank()) current.copy(genderInput = child.gender.name) else current
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoadingChild = false,
+                        errorMessage = "Gagal memuat data skrining anak. Coba lagi.",
+                    )
+                }
             }
         }
     }
@@ -252,11 +306,11 @@ class ScreeningFormViewModel @Inject constructor(
     }
 
     fun onDismissCalculationErrorDialog() {
-        _extras.update { it.copy(showCalculationErrorDialog = false) }
+        _extras.update { it.copy(calculationErrorKind = null) }
     }
 
     fun onRetryCalculation() {
-        _extras.update { it.copy(showCalculationErrorDialog = false) }
+        _extras.update { it.copy(calculationErrorKind = null) }
         submitScreening()
     }
 
@@ -300,6 +354,7 @@ class ScreeningFormViewModel @Inject constructor(
 
     private fun executeSubmit(heightCm: Float, confirmedWarning: Boolean) {
         val currentState = _uiState.value
+        if (currentState.isSubmitting) return
 
         val locationInput = when (currentState.locationMode) {
             LocationMode.GPS -> {
@@ -325,7 +380,7 @@ class ScreeningFormViewModel @Inject constructor(
         }
 
         viewModelScope.launch(dispatchers.io) {
-            val startTime = System.currentTimeMillis()
+            val startedAtMillis = elapsedMillisProvider()
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
 
             val result = performScreeningUseCase(
@@ -336,14 +391,13 @@ class ScreeningFormViewModel @Inject constructor(
                 customAgeMonths = _extras.value.ageMonths,
             )
 
-            val elapsedTime = System.currentTimeMillis() - startTime
-            val minLoadingMillis = 1000L
-            if (elapsedTime < minLoadingMillis) {
-                delay(minLoadingMillis - elapsedTime)
-            }
-
             when (result) {
                 is AppResult.Success -> {
+                    awaitMinimumLoadingDuration(
+                        startedAtMillis = startedAtMillis,
+                        minimumDurationMillis = DEFAULT_MIN_LOADING_DURATION_MS,
+                        nowMillis = elapsedMillisProvider,
+                    )
                     _uiState.update {
                         it.copy(
                             isSubmitting = false,
@@ -411,12 +465,14 @@ class ScreeningFormViewModel @Inject constructor(
                             }
                             _extras.update { it.copy(isSessionExpired = true) }
                         }
-                        // Sesuai Hi-Fi: gagal hitung/simpan ditampilkan sebagai dialog "Coba Lagi".
-                        is PerformScreeningError.InferenceFailed,
-                        is PerformScreeningError.SaveFailed,
-                        -> {
+                        // Bedakan pesan gagal inferensi vs gagal simpan lokal (Design System §11).
+                        is PerformScreeningError.InferenceFailed -> {
                             _uiState.update { it.copy(isSubmitting = false) }
-                            _extras.update { it.copy(showCalculationErrorDialog = true) }
+                            _extras.update { it.copy(calculationErrorKind = CalculationErrorKind.INFERENCE) }
+                        }
+                        is PerformScreeningError.SaveFailed -> {
+                            _uiState.update { it.copy(isSubmitting = false) }
+                            _extras.update { it.copy(calculationErrorKind = CalculationErrorKind.SAVE) }
                         }
                     }
                 }

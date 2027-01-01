@@ -43,11 +43,11 @@ class SelectChildViewModel @Inject constructor(
     private fun observeActiveChildren() {
         viewModelScope.launch(dispatchers.io) {
             getActiveChildrenUseCase()
-                .catch { e ->
+                .catch {
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
-                            errorMessage = e.localizedMessage,
+                            errorMessage = "",
                         )
                     }
                 }

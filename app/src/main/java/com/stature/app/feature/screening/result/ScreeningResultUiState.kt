@@ -21,7 +21,7 @@ data class ScreeningResultUiState(
     val locationSource: String = "GPS",
     val locationNameText: String = "",
     val syncStatusRaw: String = "PENDING",
-    val syncStatusText: String = "Menunggu dikirim",
+    val lastSyncError: String? = null,
     val isLoading: Boolean = true,
     val isNotFound: Boolean = false,
     val errorMessage: String? = null,

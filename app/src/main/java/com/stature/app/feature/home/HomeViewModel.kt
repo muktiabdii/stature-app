@@ -3,6 +3,7 @@ package com.stature.app.feature.home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.clock.AppClock
+import com.stature.app.core.common.clock.SessionClock
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.repository.AdministrativeRegionRepository
@@ -61,6 +62,7 @@ class HomeViewModel @Inject constructor(
     private val syncStatusObserver: SyncStatusObserver,
     private val syncTrigger: SyncTrigger,
     private val clock: AppClock,
+    @param:SessionClock private val sessionClock: AppClock,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
@@ -101,7 +103,7 @@ class HomeViewModel @Inject constructor(
                     graceDaysRemaining = null,
                 )
                 is SessionStatus.Unauthenticated -> SessionBannerInfo(
-                    mode = HomeSessionMode.ACTIVE,
+                    mode = HomeSessionMode.UNAUTHENTICATED,
                     graceDaysRemaining = null,
                 )
             }
@@ -115,13 +117,23 @@ class HomeViewModel @Inject constructor(
     fun onManualSyncClick() {
         if (!_uiState.value.canSendNow) return
 
-        manualSyncStateFlow.value = ManualSyncState(isRequested = true, hasEnqueueError = false)
-        scheduleManualSyncFallbackReset()
-        try {
-            syncTrigger.triggerOneTimeSync()
-        } catch (_: RuntimeException) {
-            manualSyncResetJob?.cancel()
-            manualSyncStateFlow.value = ManualSyncState(isRequested = false, hasEnqueueError = true)
+        viewModelScope.launch {
+            val status = withContext(dispatchers.io) {
+                checkSessionUseCase()
+            }
+            if (status !is SessionStatus.Active) {
+                refreshSessionStatus()
+                return@launch
+            }
+
+            manualSyncStateFlow.value = ManualSyncState(isRequested = true, hasEnqueueError = false)
+            scheduleManualSyncFallbackReset()
+            try {
+                syncTrigger.triggerOneTimeSync()
+            } catch (_: RuntimeException) {
+                manualSyncResetJob?.cancel()
+                manualSyncStateFlow.value = ManualSyncState(isRequested = false, hasEnqueueError = true)
+            }
         }
     }
 
@@ -214,11 +226,12 @@ class HomeViewModel @Inject constructor(
                     recentScreenings = screenings.take(RECENT_SCREENINGS_LIMIT),
                     todayDate = clock.now().atZone(JAKARTA_ZONE).toLocalDate(),
                     hasEnqueueError = status.manualState.hasEnqueueError,
+                    hasLoadError = false,
                 )
             }
                 .flowOn(dispatchers.io)
                 .catch {
-                    _uiState.update { state -> state.copy(isLoading = false) }
+                    _uiState.update { state -> state.copy(isLoading = false, hasLoadError = true) }
                 }
                 .collect { state ->
                     if (manualSyncStateFlow.value.isRequested && (!state.isOnline || state.syncingCount > 0)) {
@@ -269,7 +282,7 @@ class HomeViewModel @Inject constructor(
         val expiresAtRaw = sessionRepository.readExpiresAt() ?: return 1
         val expiresAt = runCatching { Instant.parse(expiresAtRaw) }.getOrNull() ?: return 1
         val deadline = expiresAt.plus(GRACE_PERIOD)
-        val remainingMillis = Duration.between(clock.now(), deadline).toMillis()
+        val remainingMillis = Duration.between(sessionClock.now(), deadline).toMillis()
         if (remainingMillis <= 0L) return 1
         return ((remainingMillis + MILLIS_PER_DAY - 1L) / MILLIS_PER_DAY).toInt().coerceIn(1, 7)
     }

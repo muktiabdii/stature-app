@@ -23,12 +23,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.stature.app.R
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.LocalStatusColors
+import java.util.Locale
 
 /**
  * Dialog konfirmasi ketika tinggi badan di luar rentang data pelatihan model ONNX (40–128 cm).
@@ -65,7 +67,7 @@ fun HeightWarningDialog(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.ic_error),
+                    painter = painterResource(R.drawable.ic_warning_triangle),
                     contentDescription = null,
                     modifier = Modifier.size(28.dp),
                     tint = statusColors.onWarningContainer,
@@ -83,8 +85,9 @@ fun HeightWarningDialog(
 
             Spacer(Modifier.height(8.dp))
 
+            val formattedHeight = "%.1f".format(Locale.forLanguageTag("id-ID"), heightCm)
             Text(
-                text = "Tinggi badan ($heightCm cm) berada di luar rentang normal data pelatihan model (40–128 cm). Pastikan pengukuran sudah benar sebelum melanjutkan.",
+                text = stringResource(R.string.screening_height_warning_message, formattedHeight),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -110,7 +110,7 @@ class ChildDaoTest : BaseDaoTest() {
     fun markSyncedSetsCorrectFields() = runTest {
         insertPrerequisites()
         dao.insert(childEntity(syncStatus = SyncStatus.SYNCING))
-        dao.markSynced("child-001", SyncStatus.SYNCED, "2025-01-02T08:00:00Z")
+        dao.markSynced("child-001", SyncStatus.SYNCED, "2025-01-02T08:00:00Z", 1L)
         val result = dao.getById("child-001")!!
         assertEquals(SyncStatus.SYNCED, result.syncStatus)
         assertEquals("2025-01-02T08:00:00Z", result.syncedAt)
@@ -169,7 +169,7 @@ class ChildDaoTest : BaseDaoTest() {
     fun resetFailedForRetryDoesNotAffectSyncedChild() = runTest {
         insertPrerequisites()
         dao.insert(childEntity(syncStatus = SyncStatus.SYNCED, pendingChangeId = null))
-        dao.markSynced("child-001", SyncStatus.SYNCED, "2025-01-01T10:00:00Z")
+        dao.markSynced("child-001", SyncStatus.SYNCED, "2025-01-01T10:00:00Z", 1L)
         // resetFailedForRetry only acts on FAILED — SYNCED must not change
         dao.resetFailedForRetry("child-001")
         assertEquals(SyncStatus.SYNCED, dao.getById("child-001")!!.syncStatus)

@@ -143,11 +143,12 @@ class ProfileViewModel @Inject constructor(
                     isLoggingOut = dialogState.isLoggingOut,
                     logoutSuccess = dialogState.logoutSuccess,
                     hasLogoutError = dialogState.hasError,
+                    hasLoadError = false,
                 )
             }
                 .flowOn(dispatchers.io)
                 .catch {
-                    _uiState.update { state -> state.copy(isLoading = false) }
+                    _uiState.update { state -> state.copy(isLoading = false, hasLoadError = true) }
                 }
                 .collect { state ->
                     _uiState.value = state

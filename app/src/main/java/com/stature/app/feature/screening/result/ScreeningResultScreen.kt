@@ -162,6 +162,7 @@ fun ScreeningResultScreen(
                         locationSource = uiState.locationSource,
                         locationNameText = uiState.locationNameText,
                         syncStatusRaw = uiState.syncStatusRaw,
+                        lastSyncError = uiState.lastSyncError,
                     )
                 }
             }

@@ -49,6 +49,7 @@ fun StatureSecondaryButton(
     contentColor: Color = DeepTeal,
     borderColor: Color = TealGreen,
 ) {
+    val resolvedContentColor = if (enabled) contentColor else MaterialTheme.colorScheme.onSurfaceVariant
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
@@ -72,7 +73,7 @@ fun StatureSecondaryButton(
                     painter = painterResource(iconRes),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = contentColor,
+                    tint = resolvedContentColor,
                 )
                 Spacer(Modifier.width(8.dp))
             }
@@ -80,7 +81,7 @@ fun StatureSecondaryButton(
                 text = text,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = contentColor,
+                color = resolvedContentColor,
             )
         }
     }

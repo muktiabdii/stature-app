@@ -33,7 +33,10 @@ class SyncAdministrativeRegionsUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(): AppResult<Unit, NetworkError> = withContext(dispatchers.io) {
         val currentSyncState = syncStateDao.getByKey(KEY_ADMINISTRATIVE_REGIONS)
-        val localVersion = currentSyncState?.pullCursor
+        val regionCount = regionDao.count()
+        // Jika data wilayah di Room <= 1 (misal hanya ada placeholder login),
+        // paksa unduh seluruh master data wilayah dari server (version = null)
+        val localVersion = if (regionCount <= 1) null else currentSyncState?.pullCursor
 
         val networkResult = NetworkErrorMapper.safeCall {
             regionApiService.getRegions(version = localVersion)
@@ -78,10 +81,11 @@ class SyncAdministrativeRegionsUseCase @Inject constructor(
                         regionDao.upsertAll(entities)
 
                         val now = Instant.now().toString()
+                        val versionToSave = newVersion ?: localVersion ?: now
                         syncStateDao.upsert(
                             SyncStateEntity(
                                 syncKey = KEY_ADMINISTRATIVE_REGIONS,
-                                pullCursor = newVersion,
+                                pullCursor = versionToSave,
                                 lastSuccessfulSyncAt = now,
                             ),
                         )

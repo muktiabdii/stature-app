@@ -44,9 +44,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
+import com.stature.app.core.ui.components.banner.StatureSessionExpiredBanner
+import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.skeleton.ChildFormSkeleton
 import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
@@ -75,10 +79,15 @@ fun ChildFormScreen(
     onBackClick: () -> Unit,
     onSaveSuccess: () -> Unit,
     modifier: Modifier = Modifier,
+    onReLoginClick: () -> Unit = {},
     viewModel: ChildFormViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshSessionStatus()
+    }
 
     var showDatePicker by remember { mutableStateOf(false) }
     var nameFocused by remember { mutableStateOf(false) }
@@ -114,7 +123,7 @@ fun ChildFormScreen(
             )
         },
         bottomBar = {
-            if (!uiState.isLoading) {
+            if (!uiState.isLoading && !uiState.editLoadFailed) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -129,6 +138,7 @@ fun ChildFormScreen(
                         // Hi-Fi memakai label "Simpan" untuk mode tambah maupun ubah.
                         StaturePrimaryButton(
                             text = stringResource(R.string.child_form_save_button),
+                            enabled = !uiState.isSessionExpired,
                             isLoading = uiState.isSaving,
                             loadingText = "Menyimpan…",
                             onClick = viewModel::saveChild,
@@ -145,6 +155,41 @@ fun ChildFormScreen(
     ) { paddingValues ->
         if (uiState.isLoading) {
             ChildFormSkeleton(modifier = Modifier.padding(paddingValues))
+        } else if (uiState.editLoadFailed) {
+            val childId = uiState.childId
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center,
+            ) {
+                StatureEmptyState(
+                    title = stringResource(
+                        if (uiState.editNotFound) {
+                            R.string.child_form_edit_not_found_title
+                        } else {
+                            R.string.child_form_edit_load_error_title
+                        },
+                    ),
+                    description = if (uiState.editNotFound) {
+                        "Data anak yang ingin diubah tidak tersedia di HP ini."
+                    } else {
+                        stringResource(R.string.child_form_load_error)
+                    },
+                    actionButtonText = if (!uiState.editNotFound && !childId.isNullOrBlank()) {
+                        stringResource(R.string.sync_sheet_retry)
+                    } else {
+                        stringResource(R.string.conflict_error_back_button)
+                    },
+                    onActionClick = {
+                        if (!uiState.editNotFound && !childId.isNullOrBlank()) {
+                            viewModel.loadChildForEdit(childId)
+                        } else {
+                            onBackClick()
+                        }
+                    },
+                )
+            }
         } else {
             Column(
                 modifier = Modifier
@@ -154,7 +199,14 @@ fun ChildFormScreen(
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                uiState.errorMessage?.let { message ->
+                val formEnabled = !uiState.isSessionExpired
+                if (uiState.isSessionExpired) {
+                    StatureSessionExpiredBanner(onReLoginClick = onReLoginClick)
+                }
+
+                val errorBannerMessage = uiState.errorMessageRes?.let { stringResource(it) }
+                    ?: uiState.errorMessage
+                errorBannerMessage?.let { message ->
                     StatureBanner(
                         message = message,
                         type = StatureBannerType.Error,
@@ -196,10 +248,11 @@ fun ChildFormScreen(
                         onValueChange = viewModel::onNameChanged,
                         label = stringResource(R.string.child_form_name_label),
                         placeholder = stringResource(R.string.child_form_name_placeholder),
+                        enabled = formEnabled,
                         isError = uiState.nameError != null,
                         errorMessage = uiState.nameError,
                         textStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                        trailingIcon = nameTrailingIcon,
+                        trailingIcon = nameTrailingIcon.takeIf { formEnabled },
                         showErrorIcon = false,
                     )
                 }
@@ -211,6 +264,7 @@ fun ChildFormScreen(
                     dateText = uiState.displayDateOfBirth.ifBlank { uiState.dateOfBirth },
                     ageText = uiState.ageText,
                     errorMessage = uiState.dobError,
+                    enabled = formEnabled,
                     onClick = { showDatePicker = true },
                 )
 
@@ -219,6 +273,7 @@ fun ChildFormScreen(
                     selectedGender = uiState.gender,
                     onGenderSelected = viewModel::onGenderChanged,
                     label = stringResource(R.string.child_form_gender_label),
+                    enabled = formEnabled,
                 )
 
                 // Alamat
@@ -227,6 +282,7 @@ fun ChildFormScreen(
                     onValueChange = viewModel::onAddressChanged,
                     label = stringResource(R.string.child_form_address_label),
                     placeholder = stringResource(R.string.child_form_address_placeholder),
+                    enabled = formEnabled,
                     isError = uiState.addressError != null,
                     errorMessage = uiState.addressError,
                     singleLine = false,
@@ -272,6 +328,7 @@ private fun ChildDateField(
     errorMessage: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val hasError = errorMessage != null
     val hasValue = dateText.isNotBlank()
@@ -288,11 +345,16 @@ private fun ChildDateField(
 
         Surface(
             onClick = onClick,
+            enabled = enabled,
             shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.surface,
+            color = if (enabled) MaterialTheme.colorScheme.surface else DividerColor.copy(alpha = 0.5f),
             border = BorderStroke(
                 width = 1.dp,
-                color = if (hasError) ErrorStrong else OutlineColor,
+                color = when {
+                    !enabled -> DividerColor
+                    hasError -> ErrorStrong
+                    else -> OutlineColor
+                },
             ),
             modifier = Modifier.fillMaxWidth(),
         ) {

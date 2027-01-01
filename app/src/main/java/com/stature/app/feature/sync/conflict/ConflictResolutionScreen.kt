@@ -24,10 +24,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.banner.StatureSessionExpiredBanner
 import com.stature.app.core.ui.components.skeleton.ConflictResolutionSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.StatureTheme
@@ -56,9 +59,14 @@ fun ConflictResolutionScreen(
     onBackClick: () -> Unit,
     onResolutionSuccess: (ConflictResolutionOption) -> Unit,
     modifier: Modifier = Modifier,
+    onReLoginClick: () -> Unit = {},
     viewModel: ConflictResolutionViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshSessionStatus()
+    }
 
     LaunchedEffect(uiState.resolvedOption) {
         val resolved = uiState.resolvedOption ?: return@LaunchedEffect
@@ -72,6 +80,7 @@ fun ConflictResolutionScreen(
         onOptionSelected = viewModel::onOptionSelected,
         onConfirmResolution = viewModel::onConfirmResolution,
         onDismissConfirmation = viewModel::onDismissConfirmation,
+        onReLoginClick = onReLoginClick,
         modifier = modifier,
     )
 }
@@ -84,6 +93,7 @@ internal fun ConflictResolutionScreenContent(
     onConfirmResolution: () -> Unit,
     onDismissConfirmation: () -> Unit,
     modifier: Modifier = Modifier,
+    onReLoginClick: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val safeOnBackClick: () -> Unit = {
@@ -111,6 +121,7 @@ internal fun ConflictResolutionScreenContent(
             if (uiState.contentState is ConflictContentState.Ready) {
                 ConflictResolutionBottomBar(
                     resolvingOption = uiState.resolvingOption,
+                    actionsEnabled = !uiState.isSessionBlocked,
                     onSelectServer = { onOptionSelected(ConflictResolutionOption.USE_SERVER) },
                     onSelectLocal = { onOptionSelected(ConflictResolutionOption.KEEP_LOCAL) },
                 )
@@ -149,7 +160,21 @@ internal fun ConflictResolutionScreenContent(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    uiState.resolutionError?.let { error ->
+                    if (uiState.isSessionBlocked) {
+                        item(key = "session_expired_banner") {
+                            StatureSessionExpiredBanner(
+                                onReLoginClick = onReLoginClick,
+                                titleRes = if (uiState.isSessionUnauthenticated) {
+                                    R.string.home_unauthenticated_banner_title
+                                } else {
+                                    R.string.home_expired_banner_title
+                                },
+                                messageRes = R.string.conflict_error_session_invalid_message,
+                            )
+                        }
+                    }
+
+                    uiState.resolutionError?.takeIf { !uiState.isSessionBlocked }?.let { error ->
                         item(key = "resolution_error_banner") {
                             val (_, messageRes) = resolveConflictErrorText(error)
                             StatureBanner(

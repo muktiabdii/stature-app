@@ -1,6 +1,5 @@
 package com.stature.app.feature.history
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.skeleton.HistorySkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.DeepTeal
@@ -61,6 +62,7 @@ fun HistoryScreen(
     onBackClick: () -> Unit,
     onScreeningClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onStartScreeningClick: () -> Unit = {},
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -72,13 +74,28 @@ fun HistoryScreen(
             StatureTopAppBar(title = "Riwayat Skrining")
         },
     ) { paddingValues ->
+        val resolvedErrorMessage = uiState.errorMessageRes?.let { stringResource(it) }
+            ?: uiState.errorMessage
         when {
             uiState.isLoading -> {
                 HistorySkeleton(modifier = Modifier.padding(paddingValues))
             }
+            uiState.screenings.isEmpty() && resolvedErrorMessage != null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    StatureEmptyState(
+                        title = stringResource(R.string.history_error_title),
+                        description = resolvedErrorMessage,
+                    )
+                }
+            }
             uiState.screenings.isEmpty() -> {
                 HistoryEmptyContent(
-                    errorMessage = uiState.errorMessage,
+                    onStartScreeningClick = onStartScreeningClick,
                     modifier = Modifier.padding(paddingValues),
                 )
             }
@@ -88,7 +105,7 @@ fun HistoryScreen(
                         .fillMaxSize()
                         .padding(paddingValues),
                 ) {
-                    uiState.errorMessage?.let { message ->
+                    resolvedErrorMessage?.let { message ->
                         Box(modifier = Modifier.padding(16.dp)) {
                             StatureBanner(
                                 message = message,
@@ -100,9 +117,18 @@ fun HistoryScreen(
                     val today = uiState.todayDate ?: runCatching {
                         Instant.now().atZone(JakartaZone).toLocalDate()
                     }.getOrDefault(LocalDate.now(JakartaZone))
+                    val todayLabel = stringResource(R.string.history_section_today)
+                    val yesterdayLabel = stringResource(R.string.history_section_yesterday)
+                    val unknownDateLabel = stringResource(R.string.history_section_unknown_date)
                     // Urutan sudah terbaru lebih dulu, jadi groupBy menjaga urutan bagian.
                     val sections = uiState.screenings.groupBy {
-                        sectionLabel(it.screening.screenedAt, today)
+                        sectionLabel(
+                            isoUtc = it.screening.screenedAt,
+                            today = today,
+                            todayLabel = todayLabel,
+                            yesterdayLabel = yesterdayLabel,
+                            unknownDateLabel = unknownDateLabel,
+                        )
                     }
 
                     LazyColumn(
@@ -142,7 +168,10 @@ fun HistoryScreen(
 
 
 @Composable
-private fun HistoryEmptyContent(errorMessage: String?, modifier: Modifier = Modifier) {
+private fun HistoryEmptyContent(
+    onStartScreeningClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -157,48 +186,24 @@ private fun HistoryEmptyContent(errorMessage: String?, modifier: Modifier = Modi
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Image(
-                painter = painterResource(R.drawable.ic_ilustrasi_history),
-                contentDescription = null,
-                modifier = Modifier.size(112.dp),
-            )
-            Spacer(Modifier.height(24.dp))
-            Text(
-                text = "Belum ada riwayat skrining",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = DeepTeal,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = errorMessage ?: "Hasil skrining akan muncul di sini.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
-                textAlign = TextAlign.Center,
+            StatureEmptyState(
+                title = stringResource(R.string.history_empty_title),
+                description = stringResource(R.string.history_empty_subtitle),
+                illustrationRes = R.drawable.ic_ilustrasi_history,
+                actionButtonText = stringResource(R.string.home_start_screening),
+                actionIconRes = R.drawable.ic_ruler_measure,
+                onActionClick = onStartScreeningClick,
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(SoftMint, RoundedCornerShape(12.dp))
-                .padding(12.dp),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_info_circle),
-                contentDescription = null,
-                tint = DeepTeal,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Riwayat ini tersimpan di HP ini. Jika HP diganti atau aplikasi " +
-                    "dipasang ulang, riwayat tidak ikut berpindah.",
-                style = MaterialTheme.typography.labelMedium,
-                color = DeepTeal,
-            )
-        }
+        StatureBanner(
+            message = "Riwayat ini tersimpan di HP ini. Jika HP diganti atau aplikasi " +
+                "dipasang ulang, riwayat tidak ikut berpindah.",
+            type = StatureBannerType.Info,
+            containerColor = SoftMint,
+            contentColor = DeepTeal,
+            iconTint = DeepTeal,
+        )
     }
 }
 
@@ -206,12 +211,18 @@ private val JakartaZone = ZoneId.of("Asia/Jakarta")
 private val SectionDateFormatter =
     DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.forLanguageTag("id-ID"))
 
-private fun sectionLabel(isoUtc: String, today: LocalDate): String {
+private fun sectionLabel(
+    isoUtc: String,
+    today: LocalDate,
+    todayLabel: String,
+    yesterdayLabel: String,
+    unknownDateLabel: String,
+): String {
     val date = runCatching { Instant.parse(isoUtc).atZone(JakartaZone).toLocalDate() }
-        .getOrNull() ?: return "TANGGAL TIDAK DIKETAHUI"
+        .getOrNull() ?: return unknownDateLabel
     return when (date) {
-        today -> "HARI INI"
-        today.minusDays(1) -> "KEMARIN"
-        else -> date.format(SectionDateFormatter).uppercase()
+        today -> todayLabel
+        today.minusDays(1) -> yesterdayLabel
+        else -> date.format(SectionDateFormatter)
     }
 }

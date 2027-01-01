@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.domain.model.Child
 import com.stature.app.domain.model.PendingServerChange
+import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.repository.ChildRepository
 import com.stature.app.domain.repository.PendingServerChangeRepository
 import com.stature.app.domain.repository.ResolveConflictResult
+import com.stature.app.domain.usecase.CheckSessionUseCase
 import com.stature.app.domain.usecase.ResolveChildConflictUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -37,6 +39,7 @@ class ConflictResolutionViewModel @Inject constructor(
     private val childRepository: ChildRepository,
     private val pendingServerChangeRepository: PendingServerChangeRepository,
     private val resolveChildConflictUseCase: ResolveChildConflictUseCase,
+    private val checkSessionUseCase: CheckSessionUseCase,
     private val dispatchers: CoroutineDispatchers,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -47,6 +50,7 @@ class ConflictResolutionViewModel @Inject constructor(
     val uiState: StateFlow<ConflictResolutionUiState> = _uiState.asStateFlow()
 
     init {
+        refreshSessionStatus()
         if (childIdArg.isBlank()) {
             _uiState.value = ConflictResolutionUiState(
                 contentState = ConflictContentState.Error(ConflictResolutionError.ChildNotFound),
@@ -57,12 +61,31 @@ class ConflictResolutionViewModel @Inject constructor(
     }
 
     /**
+     * Memperbarui status sesi pengguna saat layar dibuka atau kembali aktif.
+     * Hanya `Expired` dan `Unauthenticated` yang memblokir aksi resolusi lokal.
+     */
+    fun refreshSessionStatus() {
+        viewModelScope.launch(dispatchers.io) {
+            val status = checkSessionUseCase()
+            val isBlocked = status is SessionStatus.Expired || status is SessionStatus.Unauthenticated
+            val isUnauthenticated = status is SessionStatus.Unauthenticated
+            _uiState.update { current ->
+                current.copy(
+                    isSessionBlocked = isBlocked,
+                    isSessionUnauthenticated = isUnauthenticated,
+                    pendingConfirmation = if (isBlocked) null else current.pendingConfirmation,
+                )
+            }
+        }
+    }
+
+    /**
      * Meminta dialog konfirmasi sebelum menjalankan opsi resolusi yang dipilih.
      */
     fun onOptionSelected(option: ConflictResolutionOption) {
         val current = _uiState.value
         if (current.contentState !is ConflictContentState.Ready) return
-        if (current.isResolving || current.resolvedOption != null) return
+        if (current.isResolving || current.resolvedOption != null || current.isSessionBlocked) return
 
         _uiState.update {
             it.copy(
@@ -87,7 +110,7 @@ class ConflictResolutionViewModel @Inject constructor(
         val current = _uiState.value
         val option = current.pendingConfirmation ?: return
         if (current.contentState !is ConflictContentState.Ready) return
-        if (current.isResolving || current.resolvedOption != null) return
+        if (current.isResolving || current.resolvedOption != null || current.isSessionBlocked) return
 
         _uiState.update {
             it.copy(
@@ -230,6 +253,17 @@ class ConflictResolutionViewModel @Inject constructor(
                     ConflictResolutionError.InvalidSnapshot(result.reason),
                     replaceContent = true,
                 )
+            }
+
+            ResolveConflictResult.UserNotAuthenticated -> {
+                _uiState.update { current ->
+                    current.copy(
+                        isSessionBlocked = true,
+                        resolvingOption = null,
+                        pendingConfirmation = null,
+                        resolutionError = ConflictResolutionError.SessionInvalid,
+                    )
+                }
             }
         }
     }

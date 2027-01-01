@@ -21,8 +21,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.stature.app.R
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.TextSecondary
 
@@ -71,31 +73,45 @@ fun LocationPermissionDialog(
     }
 }
 
-/** Dialog saat perhitungan atau penyimpanan gagal: data belum tersimpan, pengguna bisa mencoba lagi. */
+/** Dialog saat perhitungan atau penyimpanan gagal: data belum tersimpan, pengguna bisa mencoba lagi atau menutup. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalculationErrorDialog(
+    title: String,
+    message: String,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     BasicAlertDialog(onDismissRequest = onDismiss) {
         DialogCard(
-            title = "Hasil belum bisa dihitung",
-            message = "Hasil belum bisa dihitung. Coba lagi. Data belum tersimpan.",
+            title = title,
+            message = message,
         ) {
-            Button(
-                onClick = onRetry,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DeepTeal, contentColor = Color.White),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "Coba Lagi",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                TextButton(onClick = onDismiss) {
+                    Text(
+                        text = stringResource(R.string.sync_sheet_close),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = DialogTextPrimary,
+                    )
+                }
+                Button(
+                    onClick = onRetry,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = DeepTeal, contentColor = Color.White),
+                    modifier = Modifier.height(44.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.sync_sheet_retry),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }

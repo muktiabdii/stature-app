@@ -4,10 +4,14 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.result.AppResult
+import com.stature.app.core.common.util.awaitMinimumLoadingDuration
+import com.stature.app.core.common.util.defaultMonotonicMillis
+import com.stature.app.data.remote.api.NetworkError
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.LocalUserRepository
 import com.stature.app.domain.usecase.SyncAdministrativeRegionsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +22,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 private const val TAG = "RegionSetupVM"
+private const val REGION_SETUP_MIN_LOADING_DURATION_MS = 5_000L
+private const val ESTIMATED_PROGRESS_MAX = 0.90f
+private const val PROGRESS_TOTAL_STEPS = 50
 
 /**
  * ViewModel untuk mengelola alur penyiapan data wilayah administratif (Fase 4.4.2).
@@ -33,7 +40,10 @@ class RegionSetupViewModel @Inject constructor(
     val uiState: StateFlow<RegionSetupUiState> = _uiState.asStateFlow()
 
     private var downloadJob: Job? = null
-    private var lastDownloadStartTime: Long = 0L
+    private var progressJob: Job? = null
+    internal var elapsedMillisProvider: () -> Long = ::defaultMonotonicMillis
+    internal val isProgressJobActive: Boolean
+        get() = progressJob?.isActive == true
 
     init {
         startRegionDownload()
@@ -47,21 +57,22 @@ class RegionSetupViewModel @Inject constructor(
 
         downloadJob = viewModelScope.launch {
             try {
-                lastDownloadStartTime = System.currentTimeMillis()
+                val startedAtMillis = elapsedMillisProvider()
                 _uiState.update { it.copy(status = RegionSetupStatus.Loading, progress = 0.0f) }
 
-                // Coroutine terpisah untuk menganimasikan progres 0% -> 90% secara halus selama 5 detik minimal loading
-                val progressJob = launch {
-                    val totalSteps = 50
-                    val targetProgress = 0.90f
-                    val stepDelay = MIN_LOADING_DURATION_MS / totalSteps // ~100ms per step
-                    val progressStep = targetProgress / totalSteps
+                // Estimasi visual progres 0% -> 90% selama penyiapan (API tidak menyediakan progres aktual).
+                progressJob?.cancel()
+                progressJob = launch {
+                    val stepDelay = REGION_SETUP_MIN_LOADING_DURATION_MS / PROGRESS_TOTAL_STEPS
+                    val progressStep = ESTIMATED_PROGRESS_MAX / PROGRESS_TOTAL_STEPS
 
-                    for (i in 1..totalSteps) {
+                    for (i in 1..PROGRESS_TOTAL_STEPS) {
                         delay(stepDelay)
                         _uiState.update { currentState ->
                             if (currentState.status is RegionSetupStatus.Loading) {
-                                currentState.copy(progress = (i * progressStep).coerceAtMost(targetProgress))
+                                currentState.copy(
+                                    progress = (i * progressStep).coerceAtMost(ESTIMATED_PROGRESS_MAX),
+                                )
                             } else {
                                 currentState
                             }
@@ -70,66 +81,96 @@ class RegionSetupViewModel @Inject constructor(
                 }
 
                 val result = syncAdministrativeRegionsUseCase()
-
-                val elapsedTime = System.currentTimeMillis() - lastDownloadStartTime
-                val remainingDelay = MIN_LOADING_DURATION_MS - elapsedTime
-                if (remainingDelay > 0) {
-                    delay(remainingDelay)
-                }
-
-                // Tunggu animasi progres mencapai 90%
-                progressJob.join()
-
                 val roomCount = administrativeRegionRepository.countRegions()
 
                 when (result) {
                     is AppResult.Success -> {
                         val activeRegionName = resolveActiveRegionName()
                         if (activeRegionName != null) {
-                            _uiState.update { it.copy(progress = 1.0f) }
-                            delay(400) // Animasi halus ke 100% sebelum menampilkan Success state
+                            awaitMinimumLoadingDuration(
+                                startedAtMillis = startedAtMillis,
+                                minimumDurationMillis = REGION_SETUP_MIN_LOADING_DURATION_MS,
+                                nowMillis = elapsedMillisProvider,
+                            )
+                            progressJob?.cancel()
                             _uiState.update {
-                                it.copy(status = RegionSetupStatus.Success(activeRegionName = activeRegionName))
+                                it.copy(
+                                    progress = 1.0f,
+                                    status = RegionSetupStatus.Success(activeRegionName = activeRegionName),
+                                )
                             }
                         } else {
+                            progressJob?.cancel()
                             _uiState.update {
-                                it.copy(status = RegionSetupStatus.Error(errorMessage = null))
+                                it.copy(
+                                    progress = 0.0f,
+                                    status = RegionSetupStatus.Error(kind = RegionSetupErrorKind.REGION_MISSING),
+                                )
                             }
                         }
                     }
                     is AppResult.Failure -> {
                         val activeRegionName = resolveActiveRegionName()
                         if (roomCount > 0 && activeRegionName != null) {
-                            _uiState.update { it.copy(progress = 1.0f) }
-                            delay(400)
+                            awaitMinimumLoadingDuration(
+                                startedAtMillis = startedAtMillis,
+                                minimumDurationMillis = REGION_SETUP_MIN_LOADING_DURATION_MS,
+                                nowMillis = elapsedMillisProvider,
+                            )
+                            progressJob?.cancel()
                             _uiState.update {
-                                it.copy(status = RegionSetupStatus.Success(activeRegionName = activeRegionName))
+                                it.copy(
+                                    progress = 1.0f,
+                                    status = RegionSetupStatus.Success(activeRegionName = activeRegionName),
+                                )
                             }
                         } else {
+                            progressJob?.cancel()
                             _uiState.update {
-                                it.copy(status = RegionSetupStatus.Error(errorMessage = null))
+                                it.copy(
+                                    progress = 0.0f,
+                                    status = RegionSetupStatus.Error(kind = result.error.toRegionSetupErrorKind()),
+                                )
                             }
                         }
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
+                progressJob?.cancel()
                 Log.e(TAG, "RegionSetupViewModel: exception in startRegionDownload()", e)
                 _uiState.update {
-                    it.copy(status = RegionSetupStatus.Error(errorMessage = e.localizedMessage))
+                    it.copy(
+                        progress = 0.0f,
+                        status = RegionSetupStatus.Error(kind = RegionSetupErrorKind.UNKNOWN),
+                    )
                 }
+            } finally {
+                progressJob?.cancel()
+                progressJob = null
             }
         }
+    }
+
+    private fun NetworkError.toRegionSetupErrorKind(): RegionSetupErrorKind = when (this) {
+        is NetworkError.NoConnectivity -> RegionSetupErrorKind.NO_CONNECTIVITY
+        is NetworkError.Timeout -> RegionSetupErrorKind.TIMEOUT
+        is NetworkError.ServerError -> RegionSetupErrorKind.SERVER_ERROR
+        is NetworkError.Unauthorized,
+        is NetworkError.Forbidden,
+        -> RegionSetupErrorKind.AUTH_ERROR
+        is NetworkError.ClientError,
+        is NetworkError.Unknown,
+        -> RegionSetupErrorKind.UNKNOWN
     }
 
     private suspend fun resolveActiveRegionName(): String? {
         val user = localUserRepository.getLocalUser()
         val workRegionCode = user?.workRegionCode ?: return null
 
-        // 1. Coba lookup langsung berdasarkan workRegionCode persis
         var region = administrativeRegionRepository.getRegionByCode(workRegionCode)
 
-        // 2. Jika tidak ditemukan atau regionName masih sama dengan kode (placeholder),
-        // periksa apakah ada variasi format (misal tanpa titik "3573010002" vs "35.73.01.1002")
         if (region == null || region.regionName == workRegionCode) {
             val cleanCode = workRegionCode.replace(".", "")
             val allRegions = administrativeRegionRepository.getAllRegions()
@@ -144,11 +185,16 @@ class RegionSetupViewModel @Inject constructor(
         if (region != null && region.regionName.isNotBlank() && region.regionName != workRegionCode) {
             return region.regionName
         }
-        return null
-    }
 
-    companion object {
-        /** Durasi minimal loading state pada setup/retry wilayah (5 detik). */
-        private const val MIN_LOADING_DURATION_MS = 5000L
+        // Jika master wilayah terunduh (> 1 entitas), coba selesaikan hierarki nama wilayahnya
+        if (administrativeRegionRepository.countRegions() > 1) {
+            val hierarchy = administrativeRegionRepository.resolveRegionHierarchy(workRegionCode)
+            if (hierarchy.isNotBlank()) {
+                return hierarchy
+            }
+            return workRegionCode
+        }
+
+        return null
     }
 }

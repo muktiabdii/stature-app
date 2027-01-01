@@ -177,6 +177,11 @@ fun AppNavHost(
                 onScreeningClick = { screeningId ->
                     navController.navigate(ScreeningDetail(screeningId))
                 },
+                onReLoginClick = {
+                    navController.navigate(Auth) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
             )
         }
 
@@ -195,6 +200,11 @@ fun AppNavHost(
             ChildListScreen(
                 onAddChildClick = { navController.navigate(ChildAdd) },
                 onChildClick = { childId -> navController.navigate(ChildDetail(childId)) },
+                onReLoginClick = {
+                    navController.navigate(Auth) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
             )
         }
 
@@ -202,6 +212,11 @@ fun AppNavHost(
             ChildFormScreen(
                 onBackClick = { navController.popBackStack() },
                 onSaveSuccess = { navController.popBackStack() },
+                onReLoginClick = {
+                    navController.navigate(Auth) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
             )
         }
 
@@ -211,6 +226,11 @@ fun AppNavHost(
                 onBackClick = { navController.popBackStack() },
                 onEditClick = { childId -> navController.navigate(ChildEdit(childId)) },
                 onStartScreeningClick = { childId -> navController.navigate(Screening(childId)) },
+                onReLoginClick = {
+                    navController.navigate(Auth) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
                 onScreeningClick = { screeningId -> navController.navigate(ScreeningDetail(screeningId)) },
             )
         }
@@ -220,6 +240,11 @@ fun AppNavHost(
             ChildFormScreen(
                 onBackClick = { navController.popBackStack() },
                 onSaveSuccess = { navController.popBackStack() },
+                onReLoginClick = {
+                    navController.navigate(Auth) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
             )
         }
 
@@ -230,6 +255,11 @@ fun AppNavHost(
                 onScreeningSuccess = { screeningId ->
                     navController.navigate(ScreeningResult(screeningId)) {
                         popUpTo<Screening> { inclusive = true }
+                    }
+                },
+                onReLoginClick = {
+                    navController.navigate(Auth) {
+                        popUpTo(0) { inclusive = true }
                     }
                 },
             )
@@ -252,6 +282,11 @@ fun AppNavHost(
             backStackEntry.toRoute<ScreeningDetail>()
             com.stature.app.feature.screening.detail.ScreeningDetailScreen(
                 onBackClick = { navController.popBackStack() },
+                onReLoginClick = {
+                    navController.navigate(Auth) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
             )
         }
 
@@ -261,6 +296,7 @@ fun AppNavHost(
                 onScreeningClick = { screeningId ->
                     navController.navigate(ScreeningDetail(screeningId))
                 },
+                onStartScreeningClick = { navController.navigate(ScreeningSelectChild) },
             )
         }
         composable<Sync> { backStackEntry ->
@@ -277,6 +313,11 @@ fun AppNavHost(
                 onConflictClick = { childId ->
                     navController.navigate(ConflictResolution(childId))
                 },
+                onReLoginClick = {
+                    navController.navigate(Auth) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
             )
         }
 
@@ -284,6 +325,11 @@ fun AppNavHost(
             backStackEntry.toRoute<ConflictResolution>()
             ConflictResolutionScreen(
                 onBackClick = { navController.popBackStack() },
+                onReLoginClick = {
+                    navController.navigate(Auth) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
                 onResolutionSuccess = { option ->
                     val messageRes = when (option) {
                         ConflictResolutionOption.USE_SERVER -> R.string.conflict_result_use_server_success

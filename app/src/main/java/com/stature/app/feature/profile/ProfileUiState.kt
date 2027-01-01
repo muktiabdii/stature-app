@@ -17,6 +17,7 @@ data class ProfileUiState(
     val isLoggingOut: Boolean = false,
     val logoutSuccess: Boolean = false,
     val hasLogoutError: Boolean = false,
+    val hasLoadError: Boolean = false,
 ) {
     val attentionCount: Int
         get() = failedCount + conflictCount

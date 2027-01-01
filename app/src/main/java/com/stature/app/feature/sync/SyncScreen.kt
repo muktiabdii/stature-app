@@ -26,10 +26,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.banner.StatureSessionExpiredBanner
+import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.skeleton.SyncSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.StatureTheme
@@ -38,6 +42,7 @@ import com.stature.app.feature.sync.components.SyncAllDoneEmptyState
 import com.stature.app.feature.sync.components.SyncFailedItemBottomSheet
 import com.stature.app.feature.sync.components.SyncQueueItemCard
 import com.stature.app.feature.sync.components.SyncSectionHeader
+import com.stature.app.feature.sync.components.SyncStaleDataBanner
 import com.stature.app.feature.sync.components.SyncSummaryCard
 
 /**
@@ -57,11 +62,16 @@ fun SyncScreen(
     notificationMessageRes: Int? = null,
     onNotificationShown: () -> Unit = {},
     onConflictClick: (childId: String) -> Unit = {},
+    onReLoginClick: () -> Unit = {},
     viewModel: SyncViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val notificationText = notificationMessageRes?.let { stringResource(it) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshSessionStatus()
+    }
 
     LaunchedEffect(notificationMessageRes, notificationText) {
         if (notificationMessageRes != null && notificationText != null) {
@@ -75,10 +85,12 @@ fun SyncScreen(
         snackbarHostState = snackbarHostState,
         onBackClick = onBackClick,
         onManualSyncClick = viewModel::onManualSyncClick,
+        onRetryLoadClick = viewModel::onRetryLoadClick,
         onFailedItemClick = viewModel::onFailedItemClick,
         onRetryFailedItemClick = viewModel::onRetryFailedItemClick,
         onDismissFailedItemSheet = viewModel::onDismissFailedItemSheet,
         onConflictClick = onConflictClick,
+        onReLoginClick = onReLoginClick,
         modifier = modifier,
     )
 }
@@ -93,6 +105,8 @@ internal fun SyncScreenContent(
     onDismissFailedItemSheet: () -> Unit,
     onConflictClick: (childId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onRetryLoadClick: () -> Unit = {},
+    onReLoginClick: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -114,7 +128,7 @@ internal fun SyncScreenContent(
         },
         bottomBar = {
             val formattedLastSync = uiState.formattedLastSuccessfulSyncAt
-            if (!uiState.isLoading && formattedLastSync != null) {
+            if (!uiState.isLoading && uiState.hasLoadedData && formattedLastSync != null) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -138,6 +152,23 @@ internal fun SyncScreenContent(
             return@Scaffold
         }
 
+        if (uiState.hasInitialLoadError) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center,
+            ) {
+                StatureEmptyState(
+                    title = stringResource(R.string.sync_error_load_failed),
+                    description = stringResource(R.string.sync_error_load_initial_desc),
+                    actionButtonText = stringResource(R.string.sync_sheet_retry),
+                    onActionClick = onRetryLoadClick,
+                )
+            }
+            return@Scaffold
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -145,6 +176,41 @@ internal fun SyncScreenContent(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (uiState.isSessionBlocked) {
+                item(key = "session_expired_banner") {
+                    StatureSessionExpiredBanner(
+                        onReLoginClick = onReLoginClick,
+                        titleRes = if (uiState.sessionAccess == SyncSessionAccess.UNAUTHENTICATED) {
+                            R.string.home_unauthenticated_banner_title
+                        } else {
+                            R.string.home_expired_banner_title
+                        },
+                        messageRes = if (uiState.sessionAccess == SyncSessionAccess.UNAUTHENTICATED) {
+                            R.string.home_unauthenticated_banner
+                        } else {
+                            R.string.home_expired_banner
+                        },
+                    )
+                }
+            } else if (uiState.sessionAccess == SyncSessionAccess.OFFLINE_GRACE_PERIOD) {
+                item(key = "session_grace_banner") {
+                    StatureBanner(
+                        message = stringResource(R.string.sync_grace_period_banner),
+                        type = StatureBannerType.Warning,
+                        iconRes = R.drawable.ic_warning_triangle,
+                    )
+                }
+            }
+
+            if (uiState.hasStaleDataError) {
+                item(key = "stale_error_banner") {
+                    SyncStaleDataBanner(
+                        isRetrying = uiState.isRetryingLoad,
+                        onRetryClick = onRetryLoadClick,
+                    )
+                }
+            }
+
             item(key = "summary_card") {
                 SyncSummaryCard(
                     pendingCount = uiState.pendingCount,
@@ -168,14 +234,12 @@ internal fun SyncScreenContent(
                 }
             }
 
-            if (uiState.errorMessage != null || uiState.hasEnqueueError || uiState.hasRetryError) {
+            if (!uiState.hasStaleDataError && (uiState.hasEnqueueError || uiState.hasRetryError)) {
                 item(key = "error_banner") {
-                    val message = when {
-                        uiState.errorMessage != null -> uiState.errorMessage.ifBlank {
-                            stringResource(R.string.sync_error_load_failed)
-                        }
-                        uiState.hasRetryError -> stringResource(R.string.sync_error_retry_failed)
-                        else -> stringResource(R.string.sync_error_enqueue_failed)
+                    val message = if (uiState.hasRetryError) {
+                        stringResource(R.string.sync_error_retry_failed)
+                    } else {
+                        stringResource(R.string.sync_error_enqueue_failed)
                     }
                     StatureBanner(
                         message = message,
@@ -259,6 +323,8 @@ internal fun SyncScreenContent(
             isOnline = uiState.isOnline,
             isSyncing = uiState.isSyncing,
             isRetrying = uiState.isRetryingFailedItem,
+            canRetrySession = uiState.canAccessSyncApi,
+            isDataStale = uiState.hasStaleDataError,
             onRetryClick = onRetryFailedItemClick,
             onDismiss = onDismissFailedItemSheet,
         )
@@ -272,7 +338,9 @@ private fun SyncScreenOnlinePreview() {
         SyncScreenContent(
             uiState = SyncUiState(
                 isLoading = false,
+                hasLoadedData = true,
                 isOnline = true,
+                sessionAccess = SyncSessionAccess.ACTIVE,
                 isSyncing = false,
                 pendingCount = 2,
                 syncingCount = 0,
@@ -339,7 +407,9 @@ private fun SyncScreenOfflinePreview() {
         SyncScreenContent(
             uiState = SyncUiState(
                 isLoading = false,
+                hasLoadedData = true,
                 isOnline = false,
+                sessionAccess = SyncSessionAccess.ACTIVE,
                 pendingCount = 1,
                 failedCount = 1,
                 failedItems = listOf(
@@ -383,7 +453,9 @@ private fun SyncScreenEmptyPreview() {
         SyncScreenContent(
             uiState = SyncUiState(
                 isLoading = false,
+                hasLoadedData = true,
                 isOnline = true,
+                sessionAccess = SyncSessionAccess.ACTIVE,
                 lastSuccessfulSyncAt = "2026-11-10T01:40:00Z",
             ),
             onBackClick = {},

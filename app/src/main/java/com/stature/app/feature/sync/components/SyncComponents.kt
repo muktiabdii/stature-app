@@ -7,10 +7,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,8 +38,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stature.app.R
 import com.stature.app.core.ui.components.pill.StatureStatusPill
+import com.stature.app.core.ui.components.sync.SyncErrorEntityType
+import com.stature.app.core.ui.components.sync.resolveSyncStatusVisual
+import com.stature.app.core.ui.components.sync.toThemeColors
+import com.stature.app.core.ui.theme.DividerColor
 import com.stature.app.core.ui.theme.LocalStatusColors
 import com.stature.app.core.ui.theme.TextDisabled
+import com.stature.app.core.ui.theme.TextSecondary
 import com.stature.app.feature.sync.SyncEntityType
 import com.stature.app.feature.sync.SyncItemStatus
 import com.stature.app.feature.sync.SyncQueueItem
@@ -49,11 +56,10 @@ import com.stature.app.feature.sync.SyncQueueItem
 fun OfflineStatusChip(
     modifier: Modifier = Modifier,
 ) {
-    val statusColors = LocalStatusColors.current
     StatureStatusPill(
         label = stringResource(R.string.sync_chip_offline),
-        containerColor = statusColors.warningContainer,
-        contentColor = statusColors.onWarningContainer,
+        containerColor = DividerColor.copy(alpha = 0.6f),
+        contentColor = TextSecondary,
         iconRes = R.drawable.ic_wifi_off,
         modifier = modifier,
     )
@@ -121,8 +127,8 @@ fun SyncSummaryCard(
                     count = conflictCount,
                     label = stringResource(R.string.sync_status_conflict_label),
                     iconRes = R.drawable.ic_warning_triangle,
-                    containerColor = colorScheme.tertiaryContainer,
-                    contentColor = colorScheme.onTertiaryContainer,
+                    containerColor = statusColors.warningContainer,
+                    contentColor = statusColors.onWarningContainer,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -272,7 +278,7 @@ fun SyncQueueItemCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
-    val style = rememberSyncStatusStyle(item.status)
+    val style = rememberSyncStatusStyle(item)
     val colorScheme = MaterialTheme.colorScheme
 
     val typeLabel = when (item.entityType) {
@@ -375,6 +381,105 @@ fun SyncQueueItemCard(
 }
 
 /**
+ * Actionable banner saat pembaruan status sinkronisasi gagal setelah data sebelumnya tersedia.
+ *
+ * Mempertahankan pembacaan data terakhir sembari menandai kemungkinan data belum mutakhir
+ * dan menyediakan aksi **Coba Lagi** khusus untuk reload informasi lokal.
+ */
+@Composable
+fun SyncStaleDataBanner(
+    isRetrying: Boolean,
+    onRetryClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = colorScheme.errorContainer,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_warning_triangle),
+                    contentDescription = null,
+                    tint = colorScheme.onErrorContainer,
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(20.dp),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.sync_error_stale_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colorScheme.onErrorContainer,
+                    )
+                    Text(
+                        text = stringResource(R.string.sync_error_stale_message),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colorScheme.onErrorContainer,
+                    )
+                }
+            }
+
+            Button(
+                onClick = onRetryClick,
+                enabled = !isRetrying,
+                shape = MaterialTheme.shapes.medium,
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp,
+                    disabledElevation = 0.dp,
+                ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colorScheme.error,
+                    contentColor = colorScheme.onError,
+                    disabledContainerColor = colorScheme.error.copy(alpha = 0.7f),
+                    disabledContentColor = colorScheme.onError,
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+            ) {
+                if (isRetrying) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = colorScheme.onError,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.sync_action_retrying_load),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.sync_sheet_retry),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * Empty state keberhasilan yang hanya ditampilkan ketika seluruh antrean bersih
  * (PENDING, SYNCING, FAILED, dan CONFLICT semuanya bernilai 0).
  */
@@ -421,33 +526,21 @@ private data class SyncStatusStyle(
 )
 
 @Composable
-private fun rememberSyncStatusStyle(status: SyncItemStatus): SyncStatusStyle {
-    val statusColors = LocalStatusColors.current
-    val colorScheme = MaterialTheme.colorScheme
-    return when (status) {
-        SyncItemStatus.PENDING -> SyncStatusStyle(
-            containerColor = statusColors.warningContainer,
-            contentColor = statusColors.onWarningContainer,
-            iconRes = R.drawable.ic_clock,
-            pillLabelRes = R.string.sync_pill_pending,
-        )
-        SyncItemStatus.SYNCING -> SyncStatusStyle(
-            containerColor = statusColors.infoContainer,
-            contentColor = statusColors.onInfoContainer,
-            iconRes = R.drawable.ic_history_sync,
-            pillLabelRes = R.string.sync_pill_syncing,
-        )
-        SyncItemStatus.FAILED -> SyncStatusStyle(
-            containerColor = colorScheme.errorContainer,
-            contentColor = colorScheme.onErrorContainer,
-            iconRes = R.drawable.ic_error_circle,
-            pillLabelRes = R.string.sync_pill_failed,
-        )
-        SyncItemStatus.CONFLICT -> SyncStatusStyle(
-            containerColor = colorScheme.tertiaryContainer,
-            contentColor = colorScheme.onTertiaryContainer,
-            iconRes = R.drawable.ic_warning_triangle,
-            pillLabelRes = R.string.sync_pill_conflict,
-        )
+private fun rememberSyncStatusStyle(item: SyncQueueItem): SyncStatusStyle {
+    val entityType = when (item.entityType) {
+        SyncEntityType.CHILD -> SyncErrorEntityType.CHILD
+        SyncEntityType.SCREENING -> SyncErrorEntityType.SCREENING
     }
+    val visual = resolveSyncStatusVisual(
+        rawStatus = item.status.name,
+        entityType = entityType,
+        lastSyncError = item.lastSyncError,
+    )
+    val (container, content) = visual.tone.toThemeColors()
+    return SyncStatusStyle(
+        containerColor = container,
+        contentColor = content,
+        iconRes = visual.iconRes,
+        pillLabelRes = visual.labelRes,
+    )
 }

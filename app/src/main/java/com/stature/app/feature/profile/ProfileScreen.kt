@@ -57,6 +57,9 @@ import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.pill.StatureStatusPill
 import com.stature.app.core.ui.components.skeleton.ProfileSkeleton
+import com.stature.app.core.ui.components.sync.SyncStatusTone
+import com.stature.app.core.ui.components.sync.resolveAttentionTone
+import com.stature.app.core.ui.components.sync.toThemeColors
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.DividerColor
@@ -142,6 +145,13 @@ internal fun ProfileScreenContent(
                 userName = uiState.userName,
                 userEmail = uiState.userEmail,
             )
+
+            if (uiState.hasLoadError) {
+                StatureBanner(
+                    message = stringResource(R.string.profile_load_error),
+                    type = StatureBannerType.Error,
+                )
+            }
 
             if (uiState.hasLogoutError) {
                 StatureBanner(
@@ -334,12 +344,16 @@ private fun ProfileMenuCard(
             contentColor = OnWarningContainer,
             iconRes = R.drawable.ic_clock,
         )
-        uiState.attentionCount > 0 -> SyncMenuBadge(
-            label = stringResource(R.string.profile_sync_badge_attention, uiState.attentionCount),
-            containerColor = ErrorContainer,
-            contentColor = OnErrorContainer,
-            iconRes = R.drawable.ic_error_circle,
-        )
+        uiState.attentionCount > 0 -> {
+            val tone = resolveAttentionTone(uiState.failedCount, uiState.conflictCount) ?: SyncStatusTone.ERROR
+            val (container, content) = tone.toThemeColors()
+            SyncMenuBadge(
+                label = stringResource(R.string.profile_sync_badge_attention, uiState.attentionCount),
+                containerColor = container,
+                contentColor = content,
+                iconRes = if (tone == SyncStatusTone.WARNING) R.drawable.ic_warning_triangle else R.drawable.ic_error_circle,
+            )
+        }
         else -> null
     }
 
@@ -492,15 +506,17 @@ private fun LogoutConfirmationDialog(
             Spacer(modifier = Modifier.height(16.dp))
 
             if (hasUnsynced) {
-                val prefix = stringResource(R.string.profile_logout_dialog_queue_prefix)
+                val prefix = stringResource(R.string.profile_logout_dialog_queue_prefix).trimEnd()
                 val countText = stringResource(R.string.profile_logout_dialog_queue_count, unsyncedCount)
-                val suffix = stringResource(R.string.profile_logout_dialog_queue_suffix)
+                val suffix = stringResource(R.string.profile_logout_dialog_queue_suffix).trimStart()
                 Text(
                     text = buildAnnotatedString {
                         append(prefix)
+                        append(' ')
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = DeepTeal)) {
                             append(countText)
                         }
+                        append(' ')
                         append(suffix)
                     },
                     style = MaterialTheme.typography.bodyMedium,
@@ -554,6 +570,13 @@ private fun LogoutConfirmationDialog(
                             color = Color.White,
                             strokeWidth = 2.dp,
                         )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.profile_logout_loading),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                        )
                     } else {
                         Icon(
                             painter = painterResource(R.drawable.ic_logout),
@@ -602,6 +625,19 @@ private fun ProfileScreenPreview() {
             onLogoutClick = {},
             onConfirmLogout = {},
             onDismissLogoutDialog = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Logout Dialog — Unsynced Queue")
+@Composable
+private fun LogoutConfirmationDialogQueuePreview() {
+    StatureTheme {
+        LogoutConfirmationDialog(
+            unsyncedCount = 3,
+            isLoggingOut = false,
+            onConfirm = {},
+            onDismiss = {},
         )
     }
 }

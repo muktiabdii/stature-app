@@ -241,6 +241,40 @@ private fun AdministrativeRegionSetupContent(
                 }
 
                 is RegionSetupStatus.Error -> {
+                    val (bannerMessage, errorTitle, errorSubtitle) = when (status.kind) {
+                        RegionSetupErrorKind.NO_CONNECTIVITY -> Triple(
+                            stringResource(R.string.region_setup_error_banner_title) + "\n" +
+                                stringResource(R.string.region_setup_error_banner_desc),
+                            stringResource(R.string.region_setup_error_title),
+                            stringResource(R.string.region_setup_error_subtitle),
+                        )
+                        RegionSetupErrorKind.TIMEOUT -> Triple(
+                            stringResource(R.string.region_setup_error_timeout_desc),
+                            stringResource(R.string.region_setup_error_title),
+                            stringResource(R.string.login_error_timeout),
+                        )
+                        RegionSetupErrorKind.SERVER_ERROR -> Triple(
+                            stringResource(R.string.region_setup_error_server_banner),
+                            stringResource(R.string.region_setup_error_server_title),
+                            stringResource(R.string.region_setup_error_server_subtitle),
+                        )
+                        RegionSetupErrorKind.AUTH_ERROR -> Triple(
+                            stringResource(R.string.region_setup_error_auth_banner),
+                            stringResource(R.string.region_setup_error_auth_title),
+                            stringResource(R.string.region_setup_error_auth_subtitle),
+                        )
+                        RegionSetupErrorKind.REGION_MISSING -> Triple(
+                            stringResource(R.string.region_setup_error_region_missing_banner),
+                            stringResource(R.string.region_setup_error_region_missing_title),
+                            stringResource(R.string.region_setup_error_region_missing_subtitle),
+                        )
+                        RegionSetupErrorKind.UNKNOWN -> Triple(
+                            stringResource(R.string.region_setup_error_unknown_banner),
+                            stringResource(R.string.region_setup_error_unknown_title),
+                            stringResource(R.string.region_setup_error_unknown_subtitle),
+                        )
+                    }
+
                     // Error State: Banner dan konten utama di atas, tombol Coba Lagi menempel di bawah
                     Column(
                         modifier = Modifier
@@ -251,8 +285,7 @@ private fun AdministrativeRegionSetupContent(
                         Spacer(Modifier.height(45.dp))
 
                         StatureBanner(
-                            message = stringResource(R.string.region_setup_error_banner_title) + "\n" +
-                                    stringResource(R.string.region_setup_error_banner_desc),
+                            message = bannerMessage,
                             type = StatureBannerType.Error,
                         )
 
@@ -267,14 +300,14 @@ private fun AdministrativeRegionSetupContent(
                         Spacer(Modifier.height(20.dp))
 
                         Text(
-                            text = stringResource(R.string.region_setup_error_title),
+                            text = errorTitle,
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = stringResource(R.string.region_setup_error_subtitle),
+                            text = errorSubtitle,
                             style = MaterialTheme.typography.bodyMedium,
                             color = TextSecondary,
                             textAlign = TextAlign.Center,

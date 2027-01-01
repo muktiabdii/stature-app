@@ -1,6 +1,7 @@
 package com.stature.app.domain.usecase
 
 import com.stature.app.core.common.clock.AppClock
+import com.stature.app.core.common.clock.SessionClock
 import com.stature.app.domain.model.LocalUser
 import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.repository.LocalUserRepository
@@ -31,7 +32,7 @@ import javax.inject.Inject
 class CheckSessionUseCase @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val localUserRepository: LocalUserRepository,
-    private val clock: AppClock,
+    @param:SessionClock private val clock: AppClock,
 ) {
     suspend operator fun invoke(): SessionStatus {
         // Baca token — null berarti belum pernah login atau storage tidak dapat didekripsi

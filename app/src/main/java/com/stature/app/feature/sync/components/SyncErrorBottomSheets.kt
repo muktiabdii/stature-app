@@ -1,6 +1,5 @@
 package com.stature.app.feature.sync.components
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,105 +33,14 @@ import androidx.compose.ui.unit.dp
 import com.stature.app.R
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
 import com.stature.app.core.ui.components.button.StatureSecondaryButton
+import com.stature.app.core.ui.components.sync.SYNC_ERROR_CHILD_INACTIVE
+import com.stature.app.core.ui.components.sync.SYNC_ERROR_RETRY_EXHAUSTED
+import com.stature.app.core.ui.components.sync.SyncErrorEntityType
+import com.stature.app.core.ui.components.sync.resolveSyncErrorPresentation
 import com.stature.app.core.ui.theme.StatureTheme
 import com.stature.app.feature.sync.SyncEntityType
 import com.stature.app.feature.sync.SyncItemStatus
 import com.stature.app.feature.sync.SyncQueueItem
-
-internal const val SYNC_ERROR_RETRY_EXHAUSTED = "RETRY_EXHAUSTED"
-private const val SYNC_ERROR_CHILD_INACTIVE = "CHILD_INACTIVE"
-private const val SYNC_ERROR_CHILD_NOT_FOUND = "CHILD_NOT_FOUND"
-private const val SYNC_ERROR_WORK_REGION_NOT_FOUND = "WORK_REGION_NOT_FOUND"
-private const val SYNC_ERROR_MANUAL_REGION_MISMATCH = "MANUAL_REGION_MISMATCH"
-private const val SYNC_ERROR_VALIDATION_ERROR = "VALIDATION_ERROR"
-private const val SYNC_ERROR_VALIDATION_FAILED = "VALIDATION_FAILED"
-private const val SYNC_ERROR_IDEMPOTENCY_CONFLICT = "IDEMPOTENCY_CONFLICT"
-private const val SYNC_ERROR_FORBIDDEN_REGION = "FORBIDDEN_REGION"
-private const val SYNC_ERROR_QUEUE_ENQUEUE_FAILED = "QUEUE_ENQUEUE_FAILED"
-
-/**
- * Representasi visual dan hak aksi retry untuk item `FAILED`.
- *
- * Hanya `RETRY_EXHAUSTED` yang memiliki [canRetry] = `true`, sesuai mekanisme
- * `resetFailedForRetry` existing pada `ChildDao` dan `ScreeningDao`.
- */
-internal data class SyncErrorPresentation(
-    @param:StringRes val titleRes: Int,
-    @param:StringRes val messageRes: Int,
-    val canRetry: Boolean,
-)
-
-/**
- * Memetakan `lastSyncError` dan jenis entitas ke pesan pengguna dan aturan retry.
- */
-internal fun resolveSyncErrorPresentation(
-    entityType: SyncEntityType,
-    lastSyncError: String?,
-): SyncErrorPresentation {
-    val normalizedError = lastSyncError?.trim()?.uppercase()
-    return when (normalizedError) {
-        SYNC_ERROR_RETRY_EXHAUSTED -> SyncErrorPresentation(
-            titleRes = R.string.sync_sheet_retryable_title,
-            messageRes = R.string.sync_sheet_retryable_message,
-            canRetry = true,
-        )
-
-        SYNC_ERROR_CHILD_INACTIVE -> SyncErrorPresentation(
-            titleRes = R.string.sync_sheet_permanent_title,
-            messageRes = when (entityType) {
-                SyncEntityType.SCREENING -> R.string.sync_sheet_child_inactive_screening_message
-                SyncEntityType.CHILD -> R.string.sync_sheet_child_inactive_child_message
-            },
-            canRetry = false,
-        )
-
-        SYNC_ERROR_IDEMPOTENCY_CONFLICT -> SyncErrorPresentation(
-            titleRes = R.string.sync_sheet_permanent_title,
-            messageRes = R.string.sync_sheet_idempotency_conflict_message,
-            canRetry = false,
-        )
-
-        SYNC_ERROR_FORBIDDEN_REGION -> SyncErrorPresentation(
-            titleRes = R.string.sync_sheet_permanent_title,
-            messageRes = R.string.sync_sheet_forbidden_region_message,
-            canRetry = false,
-        )
-
-        SYNC_ERROR_CHILD_NOT_FOUND -> SyncErrorPresentation(
-            titleRes = R.string.sync_sheet_permanent_title,
-            messageRes = R.string.sync_sheet_child_not_found_message,
-            canRetry = false,
-        )
-
-        SYNC_ERROR_WORK_REGION_NOT_FOUND,
-        SYNC_ERROR_MANUAL_REGION_MISMATCH,
-        -> SyncErrorPresentation(
-            titleRes = R.string.sync_sheet_permanent_title,
-            messageRes = R.string.sync_sheet_region_mismatch_message,
-            canRetry = false,
-        )
-
-        SYNC_ERROR_VALIDATION_ERROR,
-        SYNC_ERROR_VALIDATION_FAILED,
-        -> SyncErrorPresentation(
-            titleRes = R.string.sync_sheet_permanent_title,
-            messageRes = R.string.sync_sheet_validation_error_message,
-            canRetry = false,
-        )
-
-        SYNC_ERROR_QUEUE_ENQUEUE_FAILED -> SyncErrorPresentation(
-            titleRes = R.string.sync_sheet_queue_enqueue_failed_title,
-            messageRes = R.string.sync_sheet_queue_enqueue_failed_message,
-            canRetry = false,
-        )
-
-        else -> SyncErrorPresentation(
-            titleRes = R.string.sync_sheet_permanent_title,
-            messageRes = R.string.sync_sheet_generic_rejected_message,
-            canRetry = false,
-        )
-    }
-}
 
 /**
  * Bottom sheet detail kegagalan sinkronisasi untuk item berstatus `FAILED`.
@@ -149,6 +57,8 @@ fun SyncFailedItemBottomSheet(
     isRetrying: Boolean,
     onRetryClick: () -> Unit,
     onDismiss: () -> Unit,
+    canRetrySession: Boolean = true,
+    isDataStale: Boolean = false,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val colorScheme = MaterialTheme.colorScheme
@@ -177,6 +87,8 @@ fun SyncFailedItemBottomSheet(
             isOnline = isOnline,
             isSyncing = isSyncing,
             isRetrying = isRetrying,
+            canRetrySession = canRetrySession,
+            isDataStale = isDataStale,
             onRetryClick = onRetryClick,
             onDismiss = onDismiss,
         )
@@ -192,10 +104,15 @@ internal fun SyncFailedSheetContent(
     onRetryClick: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    canRetrySession: Boolean = true,
+    isDataStale: Boolean = false,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val presentation = resolveSyncErrorPresentation(
-        entityType = item.entityType,
+        entityType = when (item.entityType) {
+            SyncEntityType.CHILD -> SyncErrorEntityType.CHILD
+            SyncEntityType.SCREENING -> SyncErrorEntityType.SCREENING
+        },
         lastSyncError = item.lastSyncError,
     )
     val typeLabel = when (item.entityType) {
@@ -267,10 +184,16 @@ internal fun SyncFailedSheetContent(
         )
 
         if (presentation.canRetry) {
-            if (!isOnline) {
+            val retryHintRes = when {
+                !canRetrySession -> R.string.sync_sheet_relogin_retry_hint
+                isDataStale -> R.string.sync_error_stale_message
+                !isOnline -> R.string.sync_sheet_offline_retry_hint
+                else -> null
+            }
+            if (retryHintRes != null) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = stringResource(R.string.sync_sheet_offline_retry_hint),
+                    text = stringResource(retryHintRes),
                     style = MaterialTheme.typography.labelMedium,
                     color = colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -288,7 +211,7 @@ internal fun SyncFailedSheetContent(
                     text = stringResource(R.string.sync_sheet_retry),
                     loadingText = stringResource(R.string.sync_sheet_retrying),
                     isLoading = isRetrying,
-                    enabled = isOnline && !isSyncing && !isRetrying,
+                    enabled = isOnline && !isSyncing && !isRetrying && canRetrySession && !isDataStale,
                     onClick = onRetryClick,
                 )
                 TextButton(

@@ -23,6 +23,20 @@ enum class SyncItemStatus {
 }
 
 /**
+ * Status akses sesi pada layar Kirim Data (docs/domain-rules.md §1 & PRD MOB-02).
+ *
+ * Hanya [ACTIVE] yang diizinkan mengakses API sinkronisasi maupun menjadwalkan ulang
+ * retry manual (`FAILED` → `PENDING`).
+ */
+enum class SyncSessionAccess {
+    UNKNOWN,
+    ACTIVE,
+    OFFLINE_GRACE_PERIOD,
+    EXPIRED,
+    UNAUTHENTICATED,
+}
+
+/**
  * Item representasi antrean sinkronisasi untuk UI Kirim Data.
  *
  * Seluruh nilai berasal langsung dari model domain `Child` atau `Screening`.
@@ -46,8 +60,11 @@ data class SyncQueueItem(
  */
 data class SyncUiState(
     val isLoading: Boolean = true,
+    val isRetryingLoad: Boolean = false,
+    val hasLoadedData: Boolean = false,
     val isOnline: Boolean = true,
     val isSyncing: Boolean = false,
+    val sessionAccess: SyncSessionAccess = SyncSessionAccess.UNKNOWN,
     val pendingCount: Int = 0,
     val syncingCount: Int = 0,
     val failedCount: Int = 0,
@@ -63,17 +80,49 @@ data class SyncUiState(
     val selectedFailedItem: SyncQueueItem? = null,
     val isRetryingFailedItem: Boolean = false,
 ) {
-    /** Benar hanya jika tidak ada item PENDING, SYNCING, FAILED, maupun CONFLICT. */
+    /** Benar jika pemuatan awal gagal dan belum ada data yang pernah berhasil dimuat. */
+    val hasInitialLoadError: Boolean
+        get() = !isLoading && !hasLoadedData && errorMessage != null
+
+    /** Benar jika pembaruan gagal setelah data sebelumnya sudah sempat dimuat. */
+    val hasStaleDataError: Boolean
+        get() = hasLoadedData && errorMessage != null
+
+    /** Benar jika sesi sudah melewati masa tenggang atau tidak valid. */
+    val isSessionBlocked: Boolean
+        get() = sessionAccess == SyncSessionAccess.EXPIRED ||
+            sessionAccess == SyncSessionAccess.UNAUTHENTICATED
+
+    /** Benar hanya jika token masih berlaku sehingga akses API dan retry manual diizinkan. */
+    val canAccessSyncApi: Boolean
+        get() = sessionAccess == SyncSessionAccess.ACTIVE
+
+    /** Benar hanya jika data sudah berhasil dimuat tanpa error dan seluruh antrean bersih. */
     val isAllSynced: Boolean
         get() = !isLoading &&
+            hasLoadedData &&
+            errorMessage == null &&
             pendingCount == 0 &&
             syncingCount == 0 &&
             failedCount == 0 &&
             conflictCount == 0
 
-    /** Tombol kirim manual aktif hanya saat online, tidak sedang mengirim, dan ada item PENDING. */
+    /** Tombol kirim manual aktif hanya saat online, data mutakhir, sesi valid, dan ada item PENDING. */
     val canTriggerManualSync: Boolean
-        get() = isOnline && !isSyncing && pendingCount > 0
+        get() = isOnline &&
+            !isSyncing &&
+            hasLoadedData &&
+            errorMessage == null &&
+            canAccessSyncApi &&
+            pendingCount > 0
+
+    /** Retry manual item FAILED hanya diizinkan saat online, data mutakhir, dan sesi Active. */
+    val canRetryFailedItem: Boolean
+        get() = isOnline &&
+            !isSyncing &&
+            !isRetryingFailedItem &&
+            errorMessage == null &&
+            canAccessSyncApi
 
     /** Teks waktu terakhir berhasil sinkronisasi, atau `null` jika belum pernah sinkronisasi. */
     val formattedLastSuccessfulSyncAt: String?

@@ -1,5 +1,7 @@
 package com.stature.app.feature.child.form
 
+import androidx.annotation.StringRes
+
 /**
  * UI State untuk form tambah dan edit profil anak.
  */
@@ -18,7 +20,11 @@ data class ChildFormUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val saveSuccess: Boolean = false,
+    val editLoadFailed: Boolean = false,
+    val editNotFound: Boolean = false,
+    val isSessionExpired: Boolean = false,
     val errorMessage: String? = null,
+    @param:StringRes val errorMessageRes: Int? = null,
 ) {
     val isEditMode: Boolean
         get() = !childId.isNullOrBlank()

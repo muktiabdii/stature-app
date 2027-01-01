@@ -5,13 +5,15 @@ import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.domain.model.ActiveScreeningItem
 import com.stature.app.domain.model.Child
+import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.repository.ChildRepository
 import com.stature.app.domain.repository.ScreeningRepository
 import com.stature.app.domain.sync.ConnectivityObserver
 import com.stature.app.domain.sync.SyncStatusObserver
 import com.stature.app.domain.sync.SyncTrigger
 import com.stature.app.domain.sync.SyncWorkState
-import com.stature.app.feature.sync.components.SYNC_ERROR_RETRY_EXHAUSTED
+import com.stature.app.domain.usecase.CheckSessionUseCase
+import com.stature.app.core.ui.components.sync.SYNC_ERROR_RETRY_EXHAUSTED
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,6 +49,7 @@ class SyncViewModel @Inject constructor(
     private val syncTrigger: SyncTrigger,
     private val connectivityObserver: ConnectivityObserver,
     private val syncStatusObserver: SyncStatusObserver,
+    private val checkSessionUseCase: CheckSessionUseCase,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
@@ -56,27 +59,70 @@ class SyncViewModel @Inject constructor(
     private val manualSyncState = MutableStateFlow(ManualSyncState())
     private val sheetInteractionState = MutableStateFlow(SheetInteractionState())
     private val pullSyncAtFlow = MutableStateFlow<String?>(null)
+    private val sessionAccessFlow = MutableStateFlow(SyncSessionAccess.UNKNOWN)
     private var manualSyncResetJob: Job? = null
+    private var observeSyncDataJob: Job? = null
     private var lastObservedWorkRunning: Boolean = false
     private var lastObservedOneTimeEnqueued: Boolean = false
 
     init {
+        refreshSessionStatus()
         refreshLastPullSyncAt(clearEnqueueErrorIfAdvanced = false)
         observeSyncWorkTransitions()
         observeSyncData()
     }
 
     /**
+     * Memperbarui evaluasi status sesi untuk mengontrol akses sinkronisasi API dan retry manual.
+     */
+    fun refreshSessionStatus() {
+        viewModelScope.launch(dispatchers.io) {
+            sessionAccessFlow.value = checkSessionUseCase().toSyncSessionAccess()
+        }
+    }
+
+    /**
+     * Memulai ulang observasi status sinkronisasi lokal setelah terjadi error pemuatan.
+     *
+     * Berbeda dari retry item `FAILED`, fungsi ini tidak mengubah status database dan
+     * tidak memicu WorkManager / pengiriman data ke server.
+     */
+    fun onRetryLoadClick() {
+        val current = _uiState.value
+        if (current.isLoading || current.isRetryingLoad) return
+
+        _uiState.update { state ->
+            if (state.hasLoadedData) {
+                state.copy(isRetryingLoad = true)
+            } else {
+                state.copy(isLoading = true, isRetryingLoad = false, errorMessage = null)
+            }
+        }
+        refreshSessionStatus()
+        refreshLastPullSyncAt(clearEnqueueErrorIfAdvanced = false)
+        observeSyncData()
+    }
+
+    /**
      * Memicu sinkronisasi manual melalui [SyncTrigger] existing (WorkManager + SyncManager).
      *
-     * Tidak dijalankan saat offline, sedang mengirim, atau tidak ada item PENDING.
-     * Item `CONFLICT` dan `FAILED` tidak diubah atau di-retry dari sini.
+     * Tidak dijalankan saat offline, sedang mengirim, data belum mutakhir, sesi bukan [SessionStatus.Active],
+     * atau tidak ada item PENDING. Item `CONFLICT` dan `FAILED` tidak diubah atau di-retry dari sini.
      */
     fun onManualSyncClick() {
         val current = _uiState.value
         if (!current.canTriggerManualSync) return
 
-        enqueueOneTimeSync()
+        viewModelScope.launch {
+            val access = withContext(dispatchers.io) { checkSessionUseCase().toSyncSessionAccess() }
+            sessionAccessFlow.value = access
+            if (access != SyncSessionAccess.ACTIVE) return@launch
+            val latest = _uiState.value
+            if (!latest.isOnline || latest.isSyncing || !latest.hasLoadedData || latest.errorMessage != null || latest.pendingCount <= 0) {
+                return@launch
+            }
+            enqueueOneTimeSync()
+        }
     }
 
     /**
@@ -104,7 +150,7 @@ class SyncViewModel @Inject constructor(
     fun onRetryFailedItemClick() {
         val currentState = _uiState.value
         val item = currentState.selectedFailedItem ?: return
-        if (!currentState.isOnline || currentState.isSyncing || currentState.isRetryingFailedItem) return
+        if (!currentState.canRetryFailedItem) return
         if (item.status != SyncItemStatus.FAILED) return
         if (item.lastSyncError?.trim()?.uppercase() != SYNC_ERROR_RETRY_EXHAUSTED) return
 
@@ -113,6 +159,13 @@ class SyncViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            val access = withContext(dispatchers.io) { checkSessionUseCase().toSyncSessionAccess() }
+            sessionAccessFlow.value = access
+            if (access != SyncSessionAccess.ACTIVE) {
+                sheetInteractionState.update { it.copy(retryingKey = null) }
+                return@launch
+            }
+
             val resetSucceeded = try {
                 withContext(dispatchers.io) {
                     when (item.entityType) {
@@ -194,7 +247,8 @@ class SyncViewModel @Inject constructor(
     }
 
     private fun observeSyncData() {
-        viewModelScope.launch {
+        observeSyncDataJob?.cancel()
+        observeSyncDataJob = viewModelScope.launch {
             val queueAndSheetFlow = combine(
                 childRepository.observeAllChildren(),
                 screeningRepository.observeAllActiveScreenings(),
@@ -203,13 +257,20 @@ class SyncViewModel @Inject constructor(
                 Triple(children, screenings, sheetState)
             }
 
+            val metaFlow = combine(
+                pullSyncAtFlow,
+                sessionAccessFlow,
+            ) { pullSyncAt, sessionAccess ->
+                pullSyncAt to sessionAccess
+            }
+
             combine(
                 queueAndSheetFlow,
                 connectivityObserver.isOnline,
                 syncStatusObserver.syncWorkState,
                 manualSyncState,
-                pullSyncAtFlow,
-            ) { (children, screenings, sheetState), isOnline, workState, manualState, pullSyncAt ->
+                metaFlow,
+            ) { (children, screenings, sheetState), isOnline, workState, manualState, (pullSyncAt, sessionAccess) ->
                 buildUiState(
                     children = children,
                     screenings = screenings,
@@ -218,14 +279,16 @@ class SyncViewModel @Inject constructor(
                     workState = workState,
                     manualState = manualState,
                     pullSyncAt = pullSyncAt,
+                    sessionAccess = sessionAccess,
                 )
             }
                 .flowOn(dispatchers.io)
-                .catch { e ->
+                .catch {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            errorMessage = e.localizedMessage,
+                            isRetryingLoad = false,
+                            errorMessage = "",
                         )
                     }
                 }
@@ -270,6 +333,7 @@ class SyncViewModel @Inject constructor(
         workState: SyncWorkState,
         manualState: ManualSyncState,
         pullSyncAt: String?,
+        sessionAccess: SyncSessionAccess,
     ): SyncUiState {
         // Setiap baris profil anak dan skrining dihitung terpisah satu kali berdasarkan
         // status sinkronisasinya sendiri di tabel masing-masing (tidak ada duplikasi).
@@ -308,8 +372,11 @@ class SyncViewModel @Inject constructor(
 
         return SyncUiState(
             isLoading = false,
+            isRetryingLoad = false,
+            hasLoadedData = true,
             isOnline = isOnline,
             isSyncing = isSyncing,
+            sessionAccess = sessionAccess,
             pendingCount = pendingItems.size,
             syncingCount = syncingItems.size,
             failedCount = failedItems.size,
@@ -393,6 +460,13 @@ class SyncViewModel @Inject constructor(
     private fun parseInstantOrNull(isoUtc: String?): Instant? {
         if (isoUtc.isNullOrBlank()) return null
         return runCatching { Instant.parse(isoUtc.trim()) }.getOrNull()
+    }
+
+    private fun SessionStatus.toSyncSessionAccess(): SyncSessionAccess = when (this) {
+        is SessionStatus.Active -> SyncSessionAccess.ACTIVE
+        is SessionStatus.OfflineGracePeriod -> SyncSessionAccess.OFFLINE_GRACE_PERIOD
+        SessionStatus.Expired -> SyncSessionAccess.EXPIRED
+        SessionStatus.Unauthenticated -> SyncSessionAccess.UNAUTHENTICATED
     }
 
     private data class ManualSyncState(

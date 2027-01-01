@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -53,7 +54,7 @@ fun ClassificationResultCard(
             .fillMaxWidth()
             .clearAndSetSemantics {
                 // Dibaca sebagai satu kalimat oleh pembaca layar.
-                contentDescription = "Hasil inferensi: ${style.title}. ${style.description}"
+                contentDescription = "Hasil skrining: ${style.title}. ${style.description}"
             },
     ) {
         Column(
@@ -80,11 +81,11 @@ fun ClassificationResultCard(
                         tint = Color.White,
                     )
                 }
+                val resultLabel = stringResource(R.string.screening_result_label)
                 Text(
-                    text = "HASIL INFERENSI",
+                    text = resultLabel,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
                     color = style.content,
                 )
             }

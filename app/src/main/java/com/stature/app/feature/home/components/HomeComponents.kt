@@ -42,10 +42,17 @@ import androidx.compose.ui.unit.dp
 import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.banner.StatureSessionExpiredBanner
 import com.stature.app.core.ui.components.pill.StatureStatusPill
+import com.stature.app.core.ui.components.sync.SyncErrorEntityType
+import com.stature.app.core.ui.components.sync.SyncStatusTone
+import com.stature.app.core.ui.components.sync.resolveAttentionTone
+import com.stature.app.core.ui.components.sync.resolveSyncStatusVisual
+import com.stature.app.core.ui.components.sync.toThemeColors
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.DividerColor
 import com.stature.app.core.ui.theme.ErrorContainer
+import com.stature.app.core.ui.theme.ErrorStrong
 import com.stature.app.core.ui.theme.InfoContainer
 import com.stature.app.core.ui.theme.OnErrorContainer
 import com.stature.app.core.ui.theme.OnInfoContainer
@@ -144,13 +151,20 @@ fun HomeStatusBanner(
     graceDaysRemaining: Int?,
     isOnline: Boolean,
     modifier: Modifier = Modifier,
+    onReLoginClick: () -> Unit = {},
 ) {
     when {
         sessionMode == HomeSessionMode.EXPIRED -> {
-            StatureBanner(
-                message = stringResource(R.string.home_expired_banner),
-                type = StatureBannerType.Error,
-                iconRes = R.drawable.ic_error_circle,
+            StatureSessionExpiredBanner(
+                onReLoginClick = onReLoginClick,
+                modifier = modifier,
+            )
+        }
+        sessionMode == HomeSessionMode.UNAUTHENTICATED -> {
+            StatureSessionExpiredBanner(
+                onReLoginClick = onReLoginClick,
+                titleRes = R.string.home_unauthenticated_banner_title,
+                messageRes = R.string.home_unauthenticated_banner,
                 modifier = modifier,
             )
         }
@@ -233,7 +247,6 @@ fun HomeSyncStatusCard(
     onViewDetailClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val hasQueue = uiState.totalUnsyncedCount > 0 || uiState.isSyncing
     val hasScreenings = uiState.recentScreenings.isNotEmpty()
     val today = uiState.todayDate ?: LocalDate.now(JakartaZone)
 
@@ -251,21 +264,28 @@ fun HomeSyncStatusCard(
             iconTint = OnWarningContainer,
             title = stringResource(R.string.home_sync_pending_title, uiState.pendingCount),
             subtitle = when {
-                uiState.sessionMode == HomeSessionMode.EXPIRED ->
+                uiState.sessionMode == HomeSessionMode.EXPIRED ||
+                    uiState.sessionMode == HomeSessionMode.UNAUTHENTICATED ->
                     stringResource(R.string.home_sync_pending_subtitle_expired)
+                uiState.sessionMode == HomeSessionMode.OFFLINE_GRACE_PERIOD ->
+                    stringResource(R.string.home_sync_pending_subtitle_grace)
                 !uiState.isOnline ->
                     stringResource(R.string.home_sync_pending_subtitle_offline)
                 else ->
                     stringResource(R.string.home_sync_pending_subtitle_online)
             },
         )
-        uiState.attentionCount > 0 -> SyncCardVisual(
-            iconRes = R.drawable.ic_error_circle,
-            iconContainer = ErrorContainer,
-            iconTint = OnErrorContainer,
-            title = stringResource(R.string.home_sync_attention_title, uiState.attentionCount),
-            subtitle = stringResource(R.string.home_sync_attention_subtitle),
-        )
+        uiState.attentionCount > 0 -> {
+            val tone = resolveAttentionTone(uiState.failedCount, uiState.conflictCount) ?: SyncStatusTone.ERROR
+            val (container, content) = tone.toThemeColors()
+            SyncCardVisual(
+                iconRes = if (tone == SyncStatusTone.WARNING) R.drawable.ic_warning_triangle else R.drawable.ic_error_circle,
+                iconContainer = container,
+                iconTint = content,
+                title = stringResource(R.string.home_sync_attention_title, uiState.attentionCount),
+                subtitle = stringResource(R.string.home_sync_attention_subtitle),
+            )
+        }
         hasScreenings -> SyncCardVisual(
             iconRes = R.drawable.ic_check_circle,
             iconContainer = SuccessContainer,
@@ -331,7 +351,7 @@ fun HomeSyncStatusCard(
                 }
             }
 
-            if (hasQueue) {
+            if (uiState.pendingCount > 0 || uiState.isSyncing) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -477,7 +497,7 @@ fun HomeRecentScreeningCard(
 ) {
     val screening = item.screening
     val classificationStyle = rememberClassificationStyle(screening.classification)
-    val syncVisual = rememberRecentSyncStyle(screening.syncStatus, isOnline)
+    val syncVisual = rememberRecentSyncStyle(screening.syncStatus, screening.lastSyncError)
     val genderText = if (screening.gender == Gender.MALE) {
         stringResource(R.string.home_gender_male)
     } else {
@@ -660,33 +680,19 @@ private data class RecentSyncVisual(
 )
 
 @Composable
-private fun rememberRecentSyncStyle(syncStatus: String, isOnline: Boolean): RecentSyncVisual =
-    when (syncStatus.uppercase()) {
-        "SYNCED" -> RecentSyncVisual(
-            label = stringResource(R.string.home_sync_status_synced),
-            contentColor = OnSuccessContainer,
-            iconRes = R.drawable.ic_cloud_done,
-        )
-        "SYNCING" -> RecentSyncVisual(
-            label = stringResource(R.string.home_sync_status_syncing),
-            contentColor = OnInfoContainer,
-            iconRes = R.drawable.ic_history_sync,
-        )
-        "FAILED" -> RecentSyncVisual(
-            label = stringResource(R.string.home_sync_status_failed),
-            contentColor = OnErrorContainer,
-            iconRes = R.drawable.ic_detail_sync_problem,
-        )
-        else -> RecentSyncVisual(
-            label = if (isOnline) {
-                stringResource(R.string.home_sync_status_pending)
-            } else {
-                stringResource(R.string.home_sync_status_local)
-            },
-            contentColor = OnWarningContainer,
-            iconRes = R.drawable.ic_clock,
-        )
-    }
+private fun rememberRecentSyncStyle(syncStatus: String, lastSyncError: String?): RecentSyncVisual {
+    val visual = resolveSyncStatusVisual(
+        rawStatus = syncStatus,
+        entityType = SyncErrorEntityType.SCREENING,
+        lastSyncError = lastSyncError,
+    )
+    val (_, contentColor) = visual.tone.toThemeColors()
+    return RecentSyncVisual(
+        label = stringResource(visual.labelRes),
+        contentColor = contentColor,
+        iconRes = visual.iconRes,
+    )
+}
 
 @Composable
 private fun formatRelativeScreeningDate(isoUtc: String, todayDate: LocalDate): String {

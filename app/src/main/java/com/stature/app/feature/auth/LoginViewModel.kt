@@ -2,6 +2,7 @@ package com.stature.app.feature.auth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stature.app.R
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.core.common.result.AppResult
 import com.stature.app.domain.model.LoginError
@@ -47,11 +48,11 @@ class LoginViewModel @Inject constructor(
     // ── Input handlers ────────────────────────────────────────────────────────
 
     fun onEmailChange(value: String) {
-        _uiState.update { it.copy(email = value, loginError = null) }
+        _uiState.update { it.copy(email = value, loginError = null, emailErrorRes = null) }
     }
 
     fun onPasswordChange(value: String) {
-        _uiState.update { it.copy(password = value, loginError = null) }
+        _uiState.update { it.copy(password = value, loginError = null, passwordErrorRes = null) }
     }
 
     // ── Session check ─────────────────────────────────────────────────────────
@@ -88,14 +89,36 @@ class LoginViewModel @Inject constructor(
         if (_uiState.value.isLoading) return
 
         val state = _uiState.value
-        val validationError = validate(state.email, state.password)
-        if (validationError != null) {
-            _uiState.update { it.copy(loginError = validationError) }
+        val emailErrorRes = when {
+            state.email.isBlank() -> R.string.login_error_email_required
+            !state.email.contains('@') -> R.string.login_error_email_invalid
+            else -> null
+        }
+        val passwordErrorRes = if (state.password.isBlank()) {
+            R.string.login_error_password_required
+        } else {
+            null
+        }
+        if (emailErrorRes != null || passwordErrorRes != null) {
+            _uiState.update {
+                it.copy(
+                    loginError = null,
+                    emailErrorRes = emailErrorRes,
+                    passwordErrorRes = passwordErrorRes,
+                )
+            }
             return
         }
 
         viewModelScope.launch(dispatchers.io) {
-            _uiState.update { it.copy(isLoading = true, loginError = null) }
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    loginError = null,
+                    emailErrorRes = null,
+                    passwordErrorRes = null,
+                )
+            }
 
             when (val result = loginUseCase(state.email, state.password)) {
                 is AppResult.Success -> {
@@ -122,16 +145,6 @@ class LoginViewModel @Inject constructor(
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
-    /**
-     * Validasi format dasar sebelum request dikirim.
-     * Mengembalikan [LoginErrorMessage] jika gagal, null jika valid.
-     */
-    private fun validate(email: String, password: String): LoginErrorMessage? = when {
-        email.isBlank() || !email.contains('@') -> LoginErrorMessage.INVALID_CREDENTIALS
-        password.isBlank() -> LoginErrorMessage.INVALID_CREDENTIALS
-        else -> null
-    }
 }
 
 private fun LoginError.toErrorMessage(): LoginErrorMessage = when (this) {

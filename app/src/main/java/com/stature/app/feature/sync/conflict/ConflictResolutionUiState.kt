@@ -19,6 +19,7 @@ sealed class ConflictResolutionError {
     data object NotInConflict : ConflictResolutionError()
     data object SnapshotNotFound : ConflictResolutionError()
     data class InvalidSnapshot(val reason: String? = null) : ConflictResolutionError()
+    data object SessionInvalid : ConflictResolutionError()
     data class UnexpectedError(val message: String? = null) : ConflictResolutionError()
 }
 
@@ -48,6 +49,8 @@ data class ConflictResolutionUiState(
     val resolvingOption: ConflictResolutionOption? = null,
     val resolutionError: ConflictResolutionError? = null,
     val resolvedOption: ConflictResolutionOption? = null,
+    val isSessionBlocked: Boolean = false,
+    val isSessionUnauthenticated: Boolean = false,
 ) {
     val isResolving: Boolean
         get() = resolvingOption != null

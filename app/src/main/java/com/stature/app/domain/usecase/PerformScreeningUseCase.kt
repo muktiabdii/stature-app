@@ -6,9 +6,9 @@ import com.stature.app.domain.inference.InferenceInput
 import com.stature.app.domain.inference.StuntingClassifier
 import com.stature.app.domain.model.Child
 import com.stature.app.domain.model.Screening
+import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.ChildRepository
-import com.stature.app.domain.repository.LocalUserRepository
 import com.stature.app.domain.repository.ScreeningRepository
 import com.stature.app.domain.sync.SyncTrigger
 import java.time.LocalDate
@@ -32,7 +32,7 @@ import javax.inject.Inject
  */
 class PerformScreeningUseCase @Inject constructor(
     private val childRepository: ChildRepository,
-    private val localUserRepository: LocalUserRepository,
+    private val checkSessionUseCase: CheckSessionUseCase,
     private val administrativeRegionRepository: AdministrativeRegionRepository,
     private val screeningRepository: ScreeningRepository,
     private val stuntingClassifier: StuntingClassifier,
@@ -49,9 +49,14 @@ class PerformScreeningUseCase @Inject constructor(
     ): AppResult<Screening, PerformScreeningError> {
         val nowInstant = clock.now()
 
-        // 1. Cek autentikasi pengguna lokal
-        val localUser = localUserRepository.getLocalUser()
-            ?: return AppResult.Failure(PerformScreeningError.UserNotAuthenticated)
+        // 1. Validasi sesi pengguna (hanya Active dan OfflineGracePeriod yang diizinkan)
+        val localUser = when (val sessionStatus = checkSessionUseCase()) {
+            is SessionStatus.Active -> sessionStatus.user
+            is SessionStatus.OfflineGracePeriod -> sessionStatus.user
+            is SessionStatus.Expired,
+            is SessionStatus.Unauthenticated,
+            -> return AppResult.Failure(PerformScreeningError.UserNotAuthenticated)
+        }
 
         // 2. Cek profil anak dan validasi status ACTIVE
         val child = childRepository.getChildById(childId)
@@ -67,7 +72,7 @@ class PerformScreeningUseCase @Inject constructor(
             LocalDate.parse(child.dateOfBirth.trim())
         } catch (_: Exception) {
             return AppResult.Failure(
-                PerformScreeningError.InvalidAge("Format tanggal lahir profil anak tidak valid: ${child.dateOfBirth}"),
+                PerformScreeningError.InvalidAge("Tanggal lahir pada profil anak tidak valid."),
             )
         }
 
@@ -101,7 +106,7 @@ class PerformScreeningUseCase @Inject constructor(
             return AppResult.Failure(
                 PerformScreeningError.HeightWarningRequired(
                     heightCm = heightCm,
-                    message = "Tinggi badan ($heightCm cm) di luar rentang data pelatihan ($MIN_TRAINING_HEIGHT_CM–$MAX_TRAINING_HEIGHT_CM cm). Minta konfirmasi pengguna.",
+                    message = "Tinggi badan berada di luar rentang umum pengukuran (40–128 cm). Pastikan pengukuran sudah benar sebelum melanjutkan.",
                 ),
             )
         }
@@ -112,7 +117,7 @@ class PerformScreeningUseCase @Inject constructor(
                 if (locationInput.latitude !in -90.0..90.0 || locationInput.longitude !in -180.0..180.0) {
                     return AppResult.Failure(
                         PerformScreeningError.InvalidLocation(
-                            "Koordinat GPS tidak valid (${locationInput.latitude}, ${locationInput.longitude}).",
+                            "Lokasi GPS tidak valid. Coba ambil ulang lokasi atau pilih Wilayah Manual.",
                         ),
                     )
                 }
@@ -127,24 +132,24 @@ class PerformScreeningUseCase @Inject constructor(
                 val regionCode = locationInput.regionCode.trim()
                 if (regionCode.isBlank()) {
                     return AppResult.Failure(
-                        PerformScreeningError.InvalidLocation("Kode wilayah manual tidak boleh kosong."),
+                        PerformScreeningError.InvalidLocation("Wilayah manual belum dipilih."),
                     )
                 }
                 if (regionCode != localUser.workRegionCode) {
                     return AppResult.Failure(
                         PerformScreeningError.InvalidLocation(
-                            "Wilayah manual ($regionCode) tidak sesuai dengan wilayah kerja Nakes (${localUser.workRegionCode}).",
+                            "Wilayah manual tidak sesuai dengan wilayah kerja Anda.",
                         ),
                     )
                 }
                 val region = administrativeRegionRepository.getRegionByCode(regionCode)
                     ?: return AppResult.Failure(
-                        PerformScreeningError.InvalidLocation("Wilayah manual ($regionCode) tidak ditemukan dalam data wilayah lokal."),
+                        PerformScreeningError.InvalidLocation("Data wilayah kerja belum ditemukan di perangkat."),
                     )
 
                 if (region.regionLevel != REGION_LEVEL_VILLAGE) {
                     return AppResult.Failure(
-                        PerformScreeningError.InvalidLocation("Wilayah manual harus merupakan tingkat VILLAGE (desa/kelurahan)."),
+                        PerformScreeningError.InvalidLocation("Lokasi manual harus berupa desa atau kelurahan wilayah kerja Anda."),
                     )
                 }
                 LocationData(
@@ -177,12 +182,24 @@ class PerformScreeningUseCase @Inject constructor(
             }
         }
 
+        // 8b. Validasi ulang sesi tepat sebelum penyimpanan apabila sesi berakhir selama inferensi
+        val verifiedUser = when (val recheckedSession = checkSessionUseCase()) {
+            is SessionStatus.Active -> recheckedSession.user
+            is SessionStatus.OfflineGracePeriod -> recheckedSession.user
+            is SessionStatus.Expired,
+            is SessionStatus.Unauthenticated,
+            -> return AppResult.Failure(PerformScreeningError.UserNotAuthenticated)
+        }
+        if (verifiedUser.userId != localUser.userId) {
+            return AppResult.Failure(PerformScreeningError.UserNotAuthenticated)
+        }
+
         // 9. Simpan hasil skrining ke ScreeningRepository
         val screenedAt = nowInstant.toString()
         val createdScreening = try {
             screeningRepository.createScreening(
                 childId = child.childId,
-                createdByUserId = localUser.userId,
+                createdByUserId = verifiedUser.userId,
                 ageMonths = ageMonths,
                 gender = child.gender.name,
                 heightCm = heightCm.toDouble(),

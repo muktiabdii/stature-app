@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.search.StatureSearchBar
 import com.stature.app.core.ui.components.skeleton.SelectChildSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
@@ -134,6 +135,21 @@ internal fun SelectChildScreenContent(
             uiState.isLoading -> {
                 SelectChildSkeleton(modifier = Modifier.padding(paddingValues))
             }
+            !uiState.hasAnyActiveChild && uiState.errorMessage != null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    StatureEmptyState(
+                        title = stringResource(R.string.select_child_load_error),
+                        description = uiState.errorMessage.ifBlank {
+                            stringResource(R.string.child_list_load_error_message)
+                        },
+                    )
+                }
+            }
             !uiState.hasAnyActiveChild && uiState.errorMessage == null -> {
                 SelectChildEmptyState(
                     onAddChildClick = onAddChildClick,
@@ -211,36 +227,38 @@ internal fun SelectChildScreenContent(
                         }
                     }
 
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        if (uiState.children.isEmpty()) {
-                            item(key = "search_empty") {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 32.dp, horizontal = 16.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.select_child_search_empty_title),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = DeepTeal,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.select_child_search_empty_subtitle),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = TextSecondary,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
-                        } else {
+                    val isSearchNoResults = uiState.children.isEmpty() &&
+                        uiState.searchQuery.isNotBlank() &&
+                        uiState.errorMessage == null
+                    if (isSearchNoResults) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.child_search_no_results),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextDisabled,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AddChildLinkRow(onClick = onAddChildClick)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
                             items(
                                 items = uiState.children,
                                 key = { it.childId },
@@ -252,36 +270,15 @@ internal fun SelectChildScreenContent(
                                     onClick = { onChildClick(child.childId) },
                                 )
                             }
-                        }
 
-                        item(key = "add_child_link") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Row(
+                            item(key = "add_child_link") {
+                                Box(
                                     modifier = Modifier
-                                        .clip(MaterialTheme.shapes.small)
-                                        .clickable(role = Role.Button, onClick = onAddChildClick)
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_plus),
-                                        contentDescription = null,
-                                        tint = TealGreen,
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.select_child_add_link),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = TealGreen,
-                                        textAlign = TextAlign.Center,
-                                    )
+                                    AddChildLinkRow(onClick = onAddChildClick)
                                 }
                             }
                         }
@@ -289,6 +286,32 @@ internal fun SelectChildScreenContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AddChildLinkRow(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_plus),
+            contentDescription = null,
+            tint = TealGreen,
+            modifier = Modifier.size(12.dp),
+        )
+        Text(
+            text = stringResource(R.string.select_child_add_link),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = TealGreen,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -569,6 +592,26 @@ private fun SelectChildEmptyPreview() {
             uiState = SelectChildUiState(
                 isLoading = false,
                 hasAnyActiveChild = false,
+            ),
+            onBackClick = {},
+            onSearchQueryChange = {},
+            onChildClick = {},
+            onAddChildClick = {},
+            onProceedClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "Select Child - Search No Results")
+@Composable
+private fun SelectChildSearchNoResultsPreview() {
+    StatureTheme {
+        SelectChildScreenContent(
+            uiState = SelectChildUiState(
+                isLoading = false,
+                hasAnyActiveChild = true,
+                searchQuery = "Zzz",
+                children = emptyList(),
             ),
             onBackClick = {},
             onSearchQueryChange = {},

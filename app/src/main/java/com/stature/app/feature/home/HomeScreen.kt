@@ -31,6 +31,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
+import com.stature.app.core.ui.components.banner.StatureBanner
+import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.skeleton.HomeSkeleton
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.DeepTeal
@@ -65,6 +67,7 @@ fun HomeScreen(
     onNavigateToHistory: () -> Unit,
     onScreeningClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onReLoginClick: () -> Unit = {},
     onNotificationClick: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -81,6 +84,7 @@ fun HomeScreen(
         onNavigateToSync = onNavigateToSync,
         onNavigateToHistory = onNavigateToHistory,
         onScreeningClick = onScreeningClick,
+        onReLoginClick = onReLoginClick,
         onNotificationClick = onNotificationClick,
         modifier = modifier,
     )
@@ -96,6 +100,7 @@ internal fun HomeScreenContent(
     onScreeningClick: (String) -> Unit,
     onNotificationClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onReLoginClick: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -135,6 +140,16 @@ internal fun HomeScreenContent(
                         sessionMode = uiState.sessionMode,
                         graceDaysRemaining = uiState.graceDaysRemaining,
                         isOnline = uiState.isOnline,
+                        onReLoginClick = onReLoginClick,
+                    )
+                }
+            }
+
+            if (uiState.hasLoadError) {
+                item(key = "load_error_banner") {
+                    StatureBanner(
+                        message = stringResource(R.string.home_load_error),
+                        type = StatureBannerType.Error,
                     )
                 }
             }

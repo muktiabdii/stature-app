@@ -3,7 +3,6 @@ package com.stature.app.feature.auth.privacy
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stature.app.domain.usecase.SavePrivacyConsentUseCase
-import com.stature.app.domain.usecase.SyncAdministrativeRegionsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +17,6 @@ import javax.inject.Inject
 @HiltViewModel
 class PrivacyConsentViewModel @Inject constructor(
     private val savePrivacyConsentUseCase: SavePrivacyConsentUseCase,
-    private val syncAdministrativeRegionsUseCase: SyncAdministrativeRegionsUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PrivacyConsentUiState())
@@ -30,10 +28,6 @@ class PrivacyConsentViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             savePrivacyConsentUseCase(accepted = true)
-
-            // Sinkronisasi data wilayah setelah privacy consent disetujui (Fase 4.4.2)
-            syncAdministrativeRegionsUseCase()
-
             _uiState.update { it.copy(isLoading = false, isConsentSaved = true) }
         }
     }

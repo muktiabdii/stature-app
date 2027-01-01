@@ -1,5 +1,6 @@
 package com.stature.app.feature.screening.detail
 
+import androidx.annotation.StringRes
 import com.stature.app.domain.model.Gender
 import com.stature.app.domain.model.NutritionalStatus
 
@@ -21,11 +22,16 @@ data class ScreeningDetailUiState(
     val locationSource: String = "GPS",
     val locationNameText: String = "",
     val syncStatusRaw: String = "PENDING",
-    val syncStatusText: String = "Menunggu dikirim",
     val lastSyncError: String? = null,
     val syncAttemptCount: Int? = null,
     val isChildInactive: Boolean = false,
+    val isOnline: Boolean = true,
+    val canAccessSyncApi: Boolean = false,
+    val isSessionBlocked: Boolean = false,
+    val isSessionUnauthenticated: Boolean = false,
+    val isRetrying: Boolean = false,
+    val hasRetryError: Boolean = false,
     val isLoading: Boolean = true,
     val isNotFound: Boolean = false,
-    val errorMessage: String? = null,
+    @param:StringRes val errorMessageRes: Int? = null,
 )

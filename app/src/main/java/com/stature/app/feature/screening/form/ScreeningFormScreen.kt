@@ -49,6 +49,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.badge.StatureBadge
@@ -56,6 +58,7 @@ import com.stature.app.core.ui.components.skeleton.ScreeningFormSkeleton
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
 import com.stature.app.core.ui.components.button.StaturePrimaryButton
+import com.stature.app.core.ui.components.button.StatureSecondaryButton
 import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.gender.StatureGenderSegmentedControl
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
@@ -87,6 +90,7 @@ fun ScreeningFormScreen(
     onBackClick: () -> Unit,
     onScreeningSuccess: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onReLoginClick: () -> Unit = {},
     viewModel: ScreeningFormViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -99,6 +103,11 @@ fun ScreeningFormScreen(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) {
         viewModel.fetchGpsLocation()
+    }
+
+    // Periksa ulang status sesi setiap kali layar kembali aktif.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshSessionStatus()
     }
 
     // Tanyakan izin lokasi saat layar dibuka jika belum diberikan.
@@ -142,8 +151,20 @@ fun ScreeningFormScreen(
         )
     }
 
-    if (extras.showCalculationErrorDialog) {
+    extras.calculationErrorKind?.let { errorKind ->
         CalculationErrorDialog(
+            title = stringResource(
+                when (errorKind) {
+                    CalculationErrorKind.INFERENCE -> R.string.screening_error_inference_title
+                    CalculationErrorKind.SAVE -> R.string.screening_error_save_title
+                },
+            ),
+            message = stringResource(
+                when (errorKind) {
+                    CalculationErrorKind.INFERENCE -> R.string.screening_error_inference_message
+                    CalculationErrorKind.SAVE -> R.string.screening_error_save_message
+                },
+            ),
             onRetry = viewModel::onRetryCalculation,
             onDismiss = viewModel::onDismissCalculationErrorDialog,
         )
@@ -223,7 +244,7 @@ fun ScreeningFormScreen(
                 ) {
                     StatureEmptyState(
                         title = "Profil anak tidak ditemukan",
-                        description = uiState.errorMessage ?: "Data anak tidak tersedia di database lokal.",
+                        description = uiState.errorMessage ?: "Data anak tidak tersedia di HP ini.",
                     )
                 }
             }
@@ -244,6 +265,13 @@ fun ScreeningFormScreen(
                         StatureBanner(
                             message = message,
                             type = StatureBannerType.Error,
+                        )
+                    }
+
+                    if (extras.isSessionExpired) {
+                        StatureSecondaryButton(
+                            text = stringResource(R.string.home_relogin_button),
+                            onClick = onReLoginClick,
                         )
                     }
 
@@ -296,6 +324,8 @@ fun ScreeningFormScreen(
                             longitude = uiState.gpsLongitude,
                             isFetchingGps = uiState.isFetchingGps,
                             workRegionText = uiState.workRegionText,
+                            gpsErrorText = uiState.gpsErrorText,
+                            onRetryGpsClick = viewModel::fetchGpsLocation,
                             onPickRegionClick = viewModel::onOpenRegionSheet,
                             enabled = formEnabled,
                         )

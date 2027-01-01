@@ -153,6 +153,7 @@ fun ConflictIdentityCard(
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val statusColors = LocalStatusColors.current
     val displayName = childName.trim().ifBlank { stringResource(R.string.conflict_value_unavailable) }
 
     Surface(
@@ -174,13 +175,13 @@ fun ConflictIdentityCard(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .background(color = colorScheme.tertiaryContainer, shape = CircleShape),
+                        .background(color = statusColors.warningContainer, shape = CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_warning_triangle),
                         contentDescription = null,
-                        tint = colorScheme.onTertiaryContainer,
+                        tint = statusColors.onWarningContainer,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -196,8 +197,8 @@ fun ConflictIdentityCard(
                     )
                     StatureStatusPill(
                         label = stringResource(R.string.conflict_status_badge),
-                        containerColor = colorScheme.tertiaryContainer,
-                        contentColor = colorScheme.onTertiaryContainer,
+                        containerColor = statusColors.warningContainer,
+                        contentColor = statusColors.onWarningContainer,
                         iconRes = R.drawable.ic_warning_triangle,
                     )
                 }
@@ -396,9 +397,11 @@ fun ConflictResolutionBottomBar(
     onSelectServer: () -> Unit,
     onSelectLocal: () -> Unit,
     modifier: Modifier = Modifier,
+    actionsEnabled: Boolean = true,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isResolving = resolvingOption != null
+    val buttonsEnabled = actionsEnabled && !isResolving
 
     Column(
         modifier = modifier
@@ -416,12 +419,12 @@ fun ConflictResolutionBottomBar(
                 text = stringResource(R.string.conflict_option_server_button),
                 loadingText = stringResource(R.string.conflict_option_server_loading),
                 isLoading = resolvingOption == ConflictResolutionOption.USE_SERVER,
-                enabled = !isResolving,
+                enabled = buttonsEnabled,
                 onClick = onSelectServer,
             )
             KeepLocalOutlinedButton(
                 isLoading = resolvingOption == ConflictResolutionOption.KEEP_LOCAL,
-                enabled = !isResolving,
+                enabled = buttonsEnabled,
                 onClick = onSelectLocal,
             )
         }
@@ -621,6 +624,8 @@ internal fun resolveConflictErrorText(error: ConflictResolutionError): Pair<Int,
             R.string.conflict_error_snapshot_not_found_title to R.string.conflict_error_snapshot_not_found_message
         is ConflictResolutionError.InvalidSnapshot ->
             R.string.conflict_error_invalid_snapshot_title to R.string.conflict_error_invalid_snapshot_message
+        ConflictResolutionError.SessionInvalid ->
+            R.string.conflict_error_session_invalid_title to R.string.conflict_error_session_invalid_message
         is ConflictResolutionError.UnexpectedError ->
             R.string.conflict_error_unexpected_title to R.string.conflict_error_unexpected_message
     }
@@ -636,8 +641,7 @@ private fun recordStatusLabel(status: String, fallback: String): String =
     when (status.trim().uppercase()) {
         "ACTIVE" -> stringResource(R.string.conflict_record_status_active)
         "INACTIVE" -> stringResource(R.string.conflict_record_status_inactive)
-        "" -> fallback
-        else -> status.trim()
+        else -> fallback
     }
 
 private fun areTimestampsEquivalent(first: String?, second: String?): Boolean {

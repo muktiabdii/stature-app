@@ -59,8 +59,7 @@ object RepositoryModule {
         childDao: ChildDao,
         pendingChangeDao: PendingServerChangeDao,
         database: com.stature.app.data.local.database.StatureDatabase,
-    ): ChildRepository =
-        ChildRepositoryImpl(childDao, pendingChangeDao, database)
+    ): ChildRepository = ChildRepositoryImpl(childDao, pendingChangeDao, database)
 
     @Provides
     @Singleton

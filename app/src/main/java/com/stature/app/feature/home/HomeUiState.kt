@@ -10,6 +10,7 @@ enum class HomeSessionMode {
     ACTIVE,
     OFFLINE_GRACE_PERIOD,
     EXPIRED,
+    UNAUTHENTICATED,
 }
 
 /**
@@ -31,6 +32,7 @@ data class HomeUiState(
     val recentScreenings: List<ActiveScreeningItem> = emptyList(),
     val todayDate: LocalDate? = null,
     val hasEnqueueError: Boolean = false,
+    val hasLoadError: Boolean = false,
 ) {
     val firstName: String?
         get() = userName
@@ -39,7 +41,8 @@ data class HomeUiState(
             ?.substringBefore(' ')
 
     val canStartScreening: Boolean
-        get() = sessionMode != HomeSessionMode.EXPIRED
+        get() = sessionMode == HomeSessionMode.ACTIVE ||
+            sessionMode == HomeSessionMode.OFFLINE_GRACE_PERIOD
 
     val attentionCount: Int
         get() = failedCount + conflictCount
@@ -49,7 +52,7 @@ data class HomeUiState(
 
     val canSendNow: Boolean
         get() = isOnline &&
-            sessionMode != HomeSessionMode.EXPIRED &&
+            sessionMode == HomeSessionMode.ACTIVE &&
             !isSyncing &&
             pendingCount > 0
 }

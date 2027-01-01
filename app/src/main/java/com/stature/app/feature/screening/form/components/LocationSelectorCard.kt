@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -78,6 +79,8 @@ fun LocationSelectorCard(
     workRegionText: String,
     onPickRegionClick: () -> Unit,
     modifier: Modifier = Modifier,
+    gpsErrorText: String? = null,
+    onRetryGpsClick: (() -> Unit)? = null,
     enabled: Boolean = true,
 ) {
     val gpsReady = latitude != null && longitude != null
@@ -111,6 +114,8 @@ fun LocationSelectorCard(
         )
 
         else -> GpsUnavailableRow(
+            gpsErrorText = gpsErrorText,
+            onRetryGpsClick = onRetryGpsClick,
             onPickRegionClick = onPickRegionClick,
             modifier = modifier,
         )
@@ -171,6 +176,8 @@ private fun LocationRow(
 
 @Composable
 private fun GpsUnavailableRow(
+    gpsErrorText: String?,
+    onRetryGpsClick: (() -> Unit)?,
     onPickRegionClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -179,36 +186,62 @@ private fun GpsUnavailableRow(
         color = InfoBackground,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
+        Column(
             modifier = Modifier
-                .heightIn(min = 38.dp)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_info_circle),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = InfoAccent,
-            )
-            Text(
-                text = "Lokasi otomatis belum tersedia.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = InfoText,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "Pilih Wilayah",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                textDecoration = TextDecoration.Underline,
-                color = InfoAccent,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .clickable(onClick = onPickRegionClick)
-                    .padding(vertical = 4.dp),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_info_circle),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .size(18.dp),
+                    tint = InfoAccent,
+                )
+                Text(
+                    text = gpsErrorText?.takeIf { it.isNotBlank() } ?: "Lokasi otomatis belum tersedia.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = InfoText,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onRetryGpsClick != null) {
+                    Text(
+                        text = stringResource(R.string.screening_gps_retry),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = TextDecoration.Underline,
+                        color = InfoAccent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable(onClick = onRetryGpsClick)
+                            .padding(vertical = 4.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.screening_gps_pick_region),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    textDecoration = TextDecoration.Underline,
+                    color = InfoAccent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .clickable(onClick = onPickRegionClick)
+                        .padding(vertical = 4.dp),
+                )
+            }
         }
     }
 }

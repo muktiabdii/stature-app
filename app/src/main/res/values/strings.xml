@@ -18,7 +18,7 @@
     <string name="login_no_account_line2">Hubungi admin Dinas Kesehatan setempat.</string>
     <string name="login_show_password">Tampilkan kata sandi</string>
     <string name="login_hide_password">Sembunyikan kata sandi</string>
-    <string name="login_banner_offline">Untuk masuk pertama kali, sambungkan internet.</string>
+    <string name="login_banner_offline">Sambungkan internet untuk masuk ke akun Anda.</string>
     <string name="login_banner_inactive_account">Akun Anda tidak aktif. Hubungi admin Dinas Kesehatan.</string>
 
     <!-- Login error messages -->
@@ -28,6 +28,9 @@
     <string name="login_error_timeout">Koneksi terlalu lambat. Coba lagi.</string>
     <string name="login_error_server_error">Terjadi gangguan pada server. Coba beberapa saat lagi.</string>
     <string name="login_error_unknown">Terjadi kesalahan. Coba lagi.</string>
+    <string name="login_error_email_required">Masukkan email Anda.</string>
+    <string name="login_error_email_invalid">Format email tidak valid.</string>
+    <string name="login_error_password_required">Masukkan kata sandi Anda.</string>
 
     <!-- Privacy Consent screen -->
     <string name="privacy_title">Sebelum mulai</string>
@@ -54,6 +57,19 @@
     <string name="region_setup_error_banner_desc">Sambungan terputus saat menyiapkan wilayah.</string>
     <string name="region_setup_error_title">Belum dapat mengunduh data</string>
     <string name="region_setup_error_subtitle">Pengunduhan terhenti sementara. Periksa sambungan data atau Wi-Fi Anda, lalu tekan tombol di bawah untuk melanjutkan.</string>
+    <string name="region_setup_error_timeout_desc">Sambungan terlalu lambat saat menyiapkan wilayah.</string>
+    <string name="region_setup_error_server_banner">Gangguan pada server saat menyiapkan wilayah.</string>
+    <string name="region_setup_error_server_title">Server sedang bermasalah</string>
+    <string name="region_setup_error_server_subtitle">Data wilayah belum dapat diunduh karena gangguan di server. Tunggu beberapa saat lalu coba lagi.</string>
+    <string name="region_setup_error_auth_banner">Sesi masuk perlu diperbarui.</string>
+    <string name="region_setup_error_auth_title">Belum dapat menyiapkan wilayah</string>
+    <string name="region_setup_error_auth_subtitle">Sesi akun Anda tidak valid untuk mengunduh data wilayah. Coba lagi setelah masuk ulang.</string>
+    <string name="region_setup_error_region_missing_banner">Wilayah kerja belum ditemukan di data server.</string>
+    <string name="region_setup_error_region_missing_title">Wilayah kerja belum tersedia</string>
+    <string name="region_setup_error_region_missing_subtitle">Daftar wilayah berhasil diunduh, tetapi wilayah kerja akun Anda belum ditemukan. Coba lagi atau hubungi admin Dinas Kesehatan.</string>
+    <string name="region_setup_error_unknown_banner">Terjadi kendala saat menyiapkan wilayah.</string>
+    <string name="region_setup_error_unknown_title">Belum dapat menyiapkan wilayah</string>
+    <string name="region_setup_error_unknown_subtitle">Terjadi kesalahan saat mengunduh atau menyimpan data wilayah. Coba lagi beberapa saat lagi.</string>
     <string name="region_setup_button_retry">Coba Lagi</string>
 
     <!-- Child Management -->
@@ -64,6 +80,7 @@
     <string name="child_list_filter_inactive">Nonaktif</string>
     <string name="child_list_empty_title">Belum ada data anak</string>
     <string name="child_list_empty_desc">Tambahkan anak untuk mulai skrining.</string>
+    <string name="child_search_no_results">Tidak ada anak bernama itu.</string>
     <string name="child_list_search_empty_title">Anak tidak ditemukan</string>
     <string name="child_list_search_empty_desc">Tidak ada profil anak yang cocok dengan pencarian Anda.</string>
     <string name="child_list_add_button">Tambah Anak</string>
@@ -85,6 +102,24 @@
     <string name="child_detail_screening_disabled">Profil nonaktif tidak dapat digunakan untuk skrining.</string>
     <string name="child_detail_history_title">Riwayat Skrining</string>
     <string name="child_detail_no_history">Belum ada riwayat skrining untuk anak ini.</string>
+    <string name="child_list_load_error_title">Gagal memuat data anak</string>
+    <string name="child_list_load_error_message">Terjadi kendala saat membaca daftar anak di HP ini. Coba lagi.</string>
+    <string name="child_detail_load_error_title">Gagal memuat profil anak</string>
+    <string name="child_detail_load_error_message">Terjadi kendala saat membaca detail profil anak di HP ini. Coba lagi.</string>
+    <string name="child_detail_history_load_error">Gagal memuat riwayat skrining anak ini. Coba lagi.</string>
+    <string name="child_form_load_error">Gagal memuat profil anak. Coba lagi.</string>
+    <string name="child_form_save_error">Gagal menyimpan profil anak. Coba lagi.</string>
+    <string name="history_load_error">Gagal memuat riwayat skrining. Coba lagi.</string>
+    <string name="home_load_error">Gagal memuat data beranda. Coba lagi.</string>
+    <string name="profile_load_error">Gagal memuat data akun. Coba lagi.</string>
+    <string name="screening_detail_synced_notice">Data skrining sudah terkirim ke server Dinas Kesehatan.</string>
+    <string name="screening_detail_synced_note">Data sudah diterima oleh server.</string>
+    <string name="screening_detail_rejected_note">Data tidak diunggah ulang ke server.</string>
+    <string name="screening_detail_permanent_failed_note">Data tetap tersimpan di HP ini.</string>
+    <string name="screening_detail_retry_hint">Tekan untuk menjadwalkan ulang pengiriman data.</string>
+    <string name="screening_detail_load_error">Gagal memuat detail skrining. Coba lagi.</string>
+    <string name="screening_result_load_error">Gagal memuat hasil skrining. Coba lagi.</string>
+    <string name="screening_form_load_error">Gagal memuat data skrining anak. Coba lagi.</string>
 
     <!-- Sync Screen (Kirim Data) -->
     <string name="sync_screen_title">Kirim Data</string>
@@ -102,8 +137,15 @@
     <string name="sync_section_pending">Menunggu dikirim</string>
     <string name="sync_pill_pending">Menunggu dikirim</string>
     <string name="sync_pill_syncing">Mengirim\u2026</string>
+    <string name="sync_pill_synced">Terkirim</string>
     <string name="sync_pill_failed">Gagal dikirim</string>
+    <string name="sync_pill_rejected_child_inactive">Ditolak: Anak Nonaktif</string>
     <string name="sync_pill_conflict">Konflik data</string>
+    <string name="sync_notice_pending_title">Menunggu dikirim</string>
+    <string name="sync_notice_pending_message">Data tersimpan di HP ini dan menunggu dikirim saat ada internet.</string>
+    <string name="sync_notice_syncing_title">Sedang mengirim</string>
+    <string name="sync_notice_syncing_message">Data sedang dikirim ke server. Mohon tunggu sebentar.</string>
+    <string name="screening_result_failed_generic_note">Belum berhasil dikirim ke server. Data tetap tersimpan di HP ini.</string>
     <string name="sync_item_type_child">Profil Anak</string>
     <string name="sync_item_type_screening">Skrining</string>
     <string name="sync_item_title_format">%1$s \u00B7 %2$s</string>
@@ -149,9 +191,9 @@
     <string name="conflict_field_dob">Tanggal lahir</string>
     <string name="conflict_field_gender">Jenis kelamin</string>
     <string name="conflict_field_address">Alamat</string>
-    <string name="conflict_field_record_status">Record status</string>
+    <string name="conflict_field_record_status">Status profil</string>
     <string name="conflict_field_updated_at">Waktu pembaruan</string>
-    <string name="conflict_field_server_version">Server version</string>
+    <string name="conflict_field_server_version">Versi data</string>
     <string name="conflict_gender_male">Laki-laki</string>
     <string name="conflict_gender_female">Perempuan</string>
     <string name="conflict_record_status_active">Aktif</string>
@@ -183,9 +225,9 @@
     <string name="conflict_error_not_in_conflict_title">Konflik sudah tidak aktif</string>
     <string name="conflict_error_not_in_conflict_message">Profil anak ini tidak lagi berada dalam status konflik.</string>
     <string name="conflict_error_snapshot_not_found_title">Data server tidak tersedia</string>
-    <string name="conflict_error_snapshot_not_found_message">Snapshot perubahan dari server tidak tersedia untuk dibandingkan saat ini.</string>
+    <string name="conflict_error_snapshot_not_found_message">Data perubahan dari server tidak tersedia untuk dibandingkan saat ini.</string>
     <string name="conflict_error_invalid_snapshot_title">Data server tidak valid</string>
-    <string name="conflict_error_invalid_snapshot_message">Snapshot data server tidak valid sehingga konflik belum dapat diselesaikan.</string>
+    <string name="conflict_error_invalid_snapshot_message">Data server tidak valid sehingga konflik belum dapat diselesaikan.</string>
     <string name="conflict_error_unexpected_title">Gagal memproses konflik</string>
     <string name="conflict_error_unexpected_message">Terjadi kesalahan tak terduga saat memuat atau menyelesaikan konflik. Coba kembali.</string>
 
@@ -201,7 +243,9 @@
     <string name="home_offline_chip">Tanpa internet</string>
     <string name="home_offline_banner">Tidak ada internet. Anda tetap bisa skrining. Data dikirim otomatis saat tersambung.</string>
     <string name="home_grace_banner">Anda perlu masuk ulang dalam %1$d hari. Sambungkan internet untuk masuk ulang.</string>
+    <string name="home_expired_banner_title">Sesi berakhir</string>
     <string name="home_expired_banner">Masuk ulang diperlukan. Sambungkan internet untuk melanjutkan skrining.</string>
+    <string name="home_relogin_button">Masuk Ulang</string>
     <string name="home_greeting_format">Halo, %1$s</string>
     <string name="home_default_user_name">Nakes</string>
     <string name="home_start_screening">Mulai Skrining</string>
@@ -223,7 +267,7 @@
     <string name="home_sync_last_synced_today_format">Sinkron: hari ini, %1$s</string>
     <string name="home_sync_never_synced">Belum pernah sinkron</string>
     <string name="home_sync_ready_title">Sistem siap merekam</string>
-    <string name="home_sync_ready_subtitle">Database lokal tersinkron</string>
+    <string name="home_sync_ready_subtitle">Data tersimpan di HP</string>
     <string name="home_sync_enqueue_error">Sinkronisasi belum dapat dimulai. Coba lagi melalui Lihat detail.</string>
 
     <string name="home_recent_title">Skrining terakhir</string>
@@ -235,11 +279,6 @@
     <string name="home_recent_meta_format">%1$d bulan \u2022 %2$s \u2022 %3$s</string>
     <string name="home_gender_male">Laki-laki</string>
     <string name="home_gender_female">Perempuan</string>
-    <string name="home_sync_status_pending">Menunggu dikirim</string>
-    <string name="home_sync_status_local">Lokal</string>
-    <string name="home_sync_status_syncing">Mengirim\u2026</string>
-    <string name="home_sync_status_synced">Terkirim</string>
-    <string name="home_sync_status_failed">Gagal dikirim</string>
     <string name="home_classification_severely_stunted">Sangat pendek</string>
     <string name="home_classification_stunted">Pendek</string>
     <string name="home_classification_normal">Normal</string>
@@ -267,20 +306,21 @@
     <string name="profile_title">Akun</string>
     <string name="profile_default_name">Nakes</string>
     <string name="profile_work_region_label">Wilayah kerja</string>
-    <string name="profile_last_sync_label">Terakhir kirim data</string>
-    <string name="profile_last_sync_empty">Belum pernah kirim data</string>
+    <string name="profile_last_sync_label">Terakhir sinkronisasi</string>
+    <string name="profile_last_sync_empty">Belum pernah sinkron</string>
     <string name="profile_region_empty">-</string>
     <string name="profile_menu_sync">Kirim data</string>
     <string name="profile_menu_privacy">Informasi privasi</string>
     <string name="profile_sync_badge_pending">%1$d menunggu</string>
     <string name="profile_sync_badge_syncing">Mengirim\u2026</string>
-    <string name="profile_sync_badge_attention">%1$d perhatian</string>
+    <string name="profile_sync_badge_attention">%1$d perlu perhatian</string>
     <string name="profile_logout_button">Keluar</string>
+    <string name="profile_logout_loading">Keluar\u2026</string>
     <string name="profile_logout_dialog_title">Keluar dari akun?</string>
-    <string name="profile_logout_dialog_queue_tag">ANTREAN LURING AKTIF</string>
-    <string name="profile_logout_dialog_queue_prefix">Masih ada </string>
+    <string name="profile_logout_dialog_queue_tag">Antrean belum terkirim</string>
+    <string name="profile_logout_dialog_queue_prefix">Masih ada</string>
     <string name="profile_logout_dialog_queue_count">%1$d data</string>
-    <string name="profile_logout_dialog_queue_suffix"> yang belum terkirim. Jika Anda keluar, data tetap tersimpan di HP ini, tetapi baru terkirim setelah Anda masuk lagi dan ada internet.</string>
+    <string name="profile_logout_dialog_queue_suffix">yang belum terkirim. Jika Anda keluar, data tetap tersimpan di HP ini, tetapi baru terkirim setelah Anda masuk lagi dan ada internet.</string>
     <string name="profile_logout_dialog_clean_message">Data profil dan riwayat skrining tetap tersimpan di HP ini. Anda dapat masuk kembali kapan saja.</string>
     <string name="profile_logout_dialog_cancel">Batal</string>
     <string name="profile_logout_dialog_confirm">Keluar</string>
@@ -327,4 +367,37 @@
     <string name="privacy_app_version_format">Versi %1$s</string>
     <string name="privacy_expand_cd">Tampilkan rincian</string>
     <string name="privacy_collapse_cd">Sembunyikan rincian</string>
+
+    <!-- Shared UI labels (Checkpoint 7.1B) -->
+    <string name="status_unknown">Status tidak diketahui</string>
+    <string name="child_status_inactive">Nonaktif</string>
+    <string name="child_form_edit_not_found_title">Profil anak tidak ditemukan</string>
+    <string name="child_form_edit_load_error_title">Gagal memuat profil anak</string>
+    <string name="history_error_title">Gagal memuat riwayat skrining</string>
+    <string name="history_empty_title">Belum ada riwayat skrining</string>
+    <string name="history_empty_subtitle">Mulai skrining pertama Anda agar hasilnya tercatat di sini.</string>
+    <string name="history_section_today">Hari ini</string>
+    <string name="history_section_yesterday">Kemarin</string>
+    <string name="history_section_unknown_date">Tanggal tidak diketahui</string>
+    <string name="screening_gps_retry">Coba Lagi GPS</string>
+    <string name="screening_gps_pick_region">Pilih Wilayah</string>
+    <string name="screening_error_inference_title">Hasil belum dapat dihitung</string>
+    <string name="screening_error_inference_message">Coba lagi. Data belum tersimpan.</string>
+    <string name="screening_error_save_title">Data belum tersimpan</string>
+    <string name="screening_error_save_message">Data belum tersimpan di perangkat. Coba lagi.</string>
+    <string name="screening_result_label">Hasil skrining</string>
+    <string name="screening_height_warning_message">Tinggi badan (%1$s cm) berada di luar rentang umum pengukuran (40–128 cm). Pastikan pengukuran sudah benar sebelum melanjutkan.</string>
+
+    <!-- TC-7.1B-11 follow-up: Sync error recovery & session consistency -->
+    <string name="sync_error_load_initial_desc">Status antrean belum dapat ditampilkan. Periksa kondisi perangkat lalu coba muat ulang.</string>
+    <string name="sync_error_stale_title">Data mungkin belum mutakhir</string>
+    <string name="sync_error_stale_message">Gagal memperbarui status sinkronisasi. Data terakhir tetap ditampilkan, tetapi tindakan kirim ulang dinonaktifkan sementara.</string>
+    <string name="sync_action_retrying_load">Memuat\u2026</string>
+    <string name="sync_grace_period_banner">Masa masuk akun sudah berakhir. Anda tetap bisa melihat data di sini, tetapi perlu masuk ulang untuk mengirim data ke server.</string>
+    <string name="sync_sheet_relogin_retry_hint">Masuk ulang untuk mencoba mengirim ulang data.</string>
+    <string name="home_unauthenticated_banner_title">Sesi tidak valid</string>
+    <string name="home_unauthenticated_banner">Silakan masuk ulang dengan koneksi internet untuk melanjutkan.</string>
+    <string name="home_sync_pending_subtitle_grace">Masuk ulang untuk mengirim data</string>
+    <string name="conflict_error_session_invalid_title">Sesi perlu diperbarui</string>
+    <string name="conflict_error_session_invalid_message">Masuk ulang terlebih dahulu sebelum menyelesaikan konflik data profil.</string>
 </resources>

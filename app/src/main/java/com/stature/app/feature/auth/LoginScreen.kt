@@ -109,18 +109,23 @@ private fun LoginScreenContent(
     val focusManager = LocalFocusManager.current
 
     // Tentukan banner yang perlu ditampilkan berdasarkan state
-    val banner: LoginBanner? = when {
-        uiState.loginError == LoginErrorMessage.NO_CONNECTIVITY ||
-                uiState.loginError == LoginErrorMessage.TIMEOUT -> LoginBanner.Offline
-        uiState.loginError == LoginErrorMessage.ACCOUNT_NOT_ALLOWED -> LoginBanner.InactiveAccount
-        // Jika ada session check result offline saat belum pernah login
-        (uiState.sessionCheckResult == SessionStatus.Unauthenticated) &&
-                (uiState.loginError == LoginErrorMessage.NO_CONNECTIVITY) -> LoginBanner.Offline
+    val banner: LoginBanner? = when (uiState.loginError) {
+        LoginErrorMessage.NO_CONNECTIVITY -> LoginBanner.Offline
+        LoginErrorMessage.TIMEOUT -> LoginBanner.Timeout
+        LoginErrorMessage.ACCOUNT_NOT_ALLOWED -> LoginBanner.InactiveAccount
+        LoginErrorMessage.SERVER_ERROR -> LoginBanner.ServerError
+        LoginErrorMessage.UNKNOWN -> LoginBanner.Unknown
         else -> null
     }
 
     val buttonEnabled = !uiState.isLoading
-    val passwordError = uiState.loginError == LoginErrorMessage.INVALID_CREDENTIALS
+    val emailErrorRes = uiState.emailErrorRes
+    val passwordErrorRes = uiState.passwordErrorRes
+        ?: if (uiState.loginError == LoginErrorMessage.INVALID_CREDENTIALS) {
+            R.string.login_error_invalid_credentials
+        } else {
+            null
+        }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -151,12 +156,19 @@ private fun LoginScreenContent(
                         message = stringResource(
                             when (banner) {
                                 LoginBanner.Offline -> R.string.login_banner_offline
+                                LoginBanner.Timeout -> R.string.login_error_timeout
                                 LoginBanner.InactiveAccount -> R.string.login_banner_inactive_account
+                                LoginBanner.ServerError -> R.string.login_error_server_error
+                                LoginBanner.Unknown -> R.string.login_error_unknown
                             }
                         ),
                         type = when (banner) {
                             LoginBanner.Offline -> StatureBannerType.Info
-                            LoginBanner.InactiveAccount -> StatureBannerType.Error
+                            LoginBanner.Timeout,
+                            LoginBanner.InactiveAccount,
+                            LoginBanner.ServerError,
+                            LoginBanner.Unknown,
+                            -> StatureBannerType.Error
                         },
                     )
                     Spacer(Modifier.height(20.dp))
@@ -183,6 +195,8 @@ private fun LoginScreenContent(
                     onValueChange = onEmailChange,
                     label = stringResource(R.string.login_label_email),
                     placeholder = stringResource(R.string.login_placeholder_email),
+                    isError = emailErrorRes != null,
+                    errorMessage = emailErrorRes?.let { stringResource(it) },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Next,
@@ -200,10 +214,8 @@ private fun LoginScreenContent(
                     onValueChange = onPasswordChange,
                     label = stringResource(R.string.login_label_password),
                     placeholder = stringResource(R.string.login_placeholder_password),
-                    isError = passwordError,
-                    errorMessage = if (passwordError) {
-                        stringResource(R.string.login_error_invalid_credentials)
-                    } else null,
+                    isError = passwordErrorRes != null,
+                    errorMessage = passwordErrorRes?.let { stringResource(it) },
                     keyboardActions = KeyboardActions(
                         onDone = {
                             focusManager.clearFocus()
@@ -257,7 +269,7 @@ private fun LoginScreenContent(
 
 // ── Banner Type ───────────────────────────────────────────────────────────────
 
-private enum class LoginBanner { Offline, InactiveAccount }
+private enum class LoginBanner { Offline, Timeout, InactiveAccount, ServerError, Unknown }
 
 // ── Preview ───────────────────────────────────────────────────────────────────
 

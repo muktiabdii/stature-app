@@ -46,15 +46,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.badge.StatureBadge
 import com.stature.app.core.ui.components.banner.StatureBanner
 import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.banner.StatureSessionExpiredBanner
 import com.stature.app.core.ui.components.button.StatureSecondaryButton
 import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.pill.StatureStatusPill
 import com.stature.app.core.ui.components.skeleton.ChildDetailSkeleton
+import com.stature.app.core.ui.components.sync.SyncErrorEntityType
+import com.stature.app.core.ui.components.sync.resolveSyncStatusVisual
+import com.stature.app.core.ui.components.sync.toThemeColors
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.Charcoal
 import com.stature.app.core.ui.theme.DeepTeal
@@ -95,10 +101,15 @@ fun ChildDetailScreen(
     onEditClick: (String) -> Unit,
     onStartScreeningClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onReLoginClick: () -> Unit = {},
     onScreeningClick: (String) -> Unit = {},
     viewModel: ChildDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshSessionStatus()
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -110,11 +121,28 @@ fun ChildDetailScreen(
             )
         },
     ) { paddingValues ->
+        val errorMessageRes = uiState.errorMessageRes
+        val loadedChild = uiState.child
         when {
             uiState.isLoading -> {
                 ChildDetailSkeleton(modifier = Modifier.padding(paddingValues))
             }
-            uiState.isNotFound || uiState.child == null -> {
+            errorMessageRes != null && loadedChild == null -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    StatureEmptyState(
+                        title = stringResource(R.string.child_detail_load_error_title),
+                        description = stringResource(errorMessageRes),
+                        actionButtonText = stringResource(R.string.sync_sheet_retry),
+                        onActionClick = viewModel::observeChildDataAndScreenings,
+                    )
+                }
+            }
+            uiState.isNotFound || loadedChild == null -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -128,7 +156,7 @@ fun ChildDetailScreen(
                 }
             }
             else -> {
-                val child = uiState.child!!
+                val child = loadedChild
                 val isInactive = !uiState.isActive
                 val isMale = child.gender.name == "MALE"
                 val genderText = if (isMale) "Laki-laki" else "Perempuan"
@@ -147,6 +175,13 @@ fun ChildDetailScreen(
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (errorMessageRes != null) {
+                        StatureBanner(
+                            message = stringResource(errorMessageRes),
+                            type = StatureBannerType.Error,
+                        )
+                    }
+
                     ProfileHeader(
                         name = child.name,
                         subtitle = if (ageText.isNotBlank()) "$ageText • $genderText" else genderText,
@@ -178,10 +213,14 @@ fun ChildDetailScreen(
 
                     Spacer(Modifier.height(4.dp))
 
-                    // Mulai Skrining (terkunci jika anak nonaktif)
+                    if (uiState.isSessionExpired) {
+                        StatureSessionExpiredBanner(onReLoginClick = onReLoginClick)
+                    }
+
+                    // Mulai Skrining (terkunci jika anak nonaktif atau sesi kedaluwarsa)
                     StartScreeningButton(
                         text = stringResource(R.string.child_detail_screening_button),
-                        enabled = !isInactive,
+                        enabled = !isInactive && !uiState.isSessionExpired,
                         onClick = { onStartScreeningClick(child.childId) },
                     )
 
@@ -192,7 +231,10 @@ fun ChildDetailScreen(
                         )
                     }
 
-                    EditDataButton(onClick = { onEditClick(child.childId) })
+                    EditDataButton(
+                        enabled = !uiState.isSessionExpired,
+                        onClick = { onEditClick(child.childId) },
+                    )
 
                     Spacer(Modifier.height(12.dp))
 
@@ -205,7 +247,13 @@ fun ChildDetailScreen(
                         modifier = Modifier.semantics { heading() },
                     )
 
-                    if (uiState.screenings.isEmpty()) {
+                    val historyErrorRes = uiState.historyErrorMessageRes
+                    if (historyErrorRes != null) {
+                        StatureBanner(
+                            message = stringResource(historyErrorRes),
+                            type = StatureBannerType.Error,
+                        )
+                    } else if (uiState.screenings.isEmpty()) {
                         EmptyScreeningHistory()
                     } else {
                         Column(
@@ -248,13 +296,13 @@ private fun ChildScreeningHistoryCard(
         )
     }
 
-    val sync = when (screening.syncStatus) {
-        "SYNCED" -> SyncStyle("Terkirim", SuccessContainer, OnSuccessContainer, R.drawable.ic_cloud_done)
-        "FAILED" -> SyncStyle("Gagal dikirim", ErrorContainer, OnErrorContainer, R.drawable.ic_detail_sync_problem)
-        "SYNCING" -> SyncStyle("Mengirim…", WarningContainer, OnWarningContainer, R.drawable.ic_clock)
-        "PENDING" -> SyncStyle("Menunggu dikirim", WarningContainer, OnWarningContainer, R.drawable.ic_clock)
-        else -> SyncStyle(screening.syncStatus, WarningContainer, OnWarningContainer, R.drawable.ic_clock)
-    }
+    val visual = resolveSyncStatusVisual(
+        rawStatus = screening.syncStatus,
+        entityType = SyncErrorEntityType.SCREENING,
+        lastSyncError = screening.lastSyncError,
+    )
+    val (syncContainer, syncContent) = visual.tone.toThemeColors()
+    val sync = SyncStyle(stringResource(visual.labelRes), syncContainer, syncContent, visual.iconRes)
 
     Surface(
         onClick = onClick,
@@ -345,14 +393,14 @@ private data class SyncStyle(
 )
 
 private fun formatScreenedAtDate(isoUtc: String): String {
-    if (isoUtc.isBlank()) return ""
+    if (isoUtc.isBlank()) return "-"
     return try {
         val instant = Instant.parse(isoUtc)
         val zdt = instant.atZone(ZoneId.of("Asia/Jakarta"))
         val formatter = DateTimeFormatter.ofPattern("d MMM yyyy • HH.mm", Locale.forLanguageTag("id-ID"))
         zdt.format(formatter)
     } catch (_: Exception) {
-        isoUtc
+        "-"
     }
 }
 
@@ -484,10 +532,14 @@ private fun StartScreeningButton(
 
 /** Tombol outline "Ubah Data" dengan ikon pensil. */
 @Composable
-private fun EditDataButton(onClick: () -> Unit) {
+private fun EditDataButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     StatureSecondaryButton(
         text = "Ubah Data",
         iconRes = R.drawable.ic_edit,
+        enabled = enabled,
         onClick = onClick,
     )
 }

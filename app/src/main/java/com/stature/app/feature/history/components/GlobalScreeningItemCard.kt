@@ -20,11 +20,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.stature.app.R
 import com.stature.app.core.ui.components.pill.StatureStatusPill
+import com.stature.app.core.ui.components.sync.SyncErrorEntityType
+import com.stature.app.core.ui.components.sync.resolveSyncStatusVisual
+import com.stature.app.core.ui.components.sync.toThemeColors
 import com.stature.app.core.ui.theme.DeepTeal
 import com.stature.app.core.ui.theme.DividerColor
 import com.stature.app.core.ui.theme.ErrorContainer
@@ -73,13 +77,13 @@ fun GlobalScreeningItemCard(
             PillStyle("Tinggi", InfoContainer, OnInfoContainer, R.drawable.ic_ruler_measure)
     }
 
-    val sync = when (screening.syncStatus) {
-        "SYNCED" -> PillStyle("Terkirim", SuccessContainer, OnSuccessContainer, R.drawable.ic_cloud_done)
-        "SYNCING" -> PillStyle("Mengirim…", InfoContainer, OnInfoContainer, R.drawable.ic_clock)
-        "FAILED" -> PillStyle("Gagal dikirim", ErrorContainer, OnErrorContainer, R.drawable.ic_detail_sync_problem)
-        "PENDING" -> PillStyle("Menunggu dikirim", WarningContainer, OnWarningContainer, R.drawable.ic_clock)
-        else -> PillStyle(screening.syncStatus, WarningContainer, OnWarningContainer, R.drawable.ic_clock)
-    }
+    val syncVisual = resolveSyncStatusVisual(
+        rawStatus = screening.syncStatus,
+        entityType = SyncErrorEntityType.SCREENING,
+        lastSyncError = screening.lastSyncError,
+    )
+    val (syncContainer, syncContent) = syncVisual.tone.toThemeColors()
+    val sync = PillStyle(stringResource(syncVisual.labelRes), syncContainer, syncContent, syncVisual.iconRes)
 
     val genderText = if (screening.gender == Gender.MALE) "Laki-laki" else "Perempuan"
     val heightText = "%.1f cm".format(IndonesianLocale, screening.heightCm)

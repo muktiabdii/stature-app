@@ -8,6 +8,7 @@ import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.usecase.GetChildDetailUseCase
 import com.stature.app.domain.usecase.GetScreeningDetailUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,57 +44,61 @@ class ScreeningResultViewModel @Inject constructor(
 
     private fun loadScreeningResult() {
         viewModelScope.launch(dispatchers.io) {
-            _uiState.update { it.copy(isLoading = true) }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            try {
+                val screening = getScreeningDetailUseCase(screeningIdArg)
+                if (screening == null) {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isNotFound = true,
+                            errorMessage = "Catatan skrining tidak ditemukan di HP ini.",
+                        )
+                    }
+                    return@launch
+                }
 
-            val screening = getScreeningDetailUseCase(screeningIdArg)
-            if (screening == null) {
+                val child = getChildDetailUseCase(screening.childId).firstOrNull()
+                val childName = child?.name ?: "Anak"
+
+                val screenedAtFormatted = formatScreenedAt(screening.screenedAt)
+                val locationNameText = resolveLocationNameText(
+                    locationSource = screening.locationSource,
+                    latitude = screening.latitude,
+                    longitude = screening.longitude,
+                    manualRegionCode = screening.manualRegionCode,
+                )
+
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isNotFound = false,
+                        errorMessage = null,
+                        childId = screening.childId,
+                        childName = childName,
+                        gender = screening.gender,
+                        ageMonths = screening.ageMonths,
+                        ageText = "${screening.ageMonths} bulan",
+                        heightCm = screening.heightCm,
+                        heightCmText = "%.1f cm".format(Locale.forLanguageTag("id-ID"), screening.heightCm),
+                        classification = screening.classification,
+                        screenedAtFormatted = screenedAtFormatted,
+                        locationSource = screening.locationSource,
+                        locationNameText = locationNameText,
+                        syncStatusRaw = screening.syncStatus.uppercase(),
+                        lastSyncError = screening.lastSyncError,
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isNotFound = true,
-                        errorMessage = "Catatan skrining tidak ditemukan di database lokal.",
+                        errorMessage = "Gagal memuat hasil skrining. Coba lagi.",
                     )
                 }
-                return@launch
-            }
-
-            val child = getChildDetailUseCase(screening.childId).firstOrNull()
-            val childName = child?.name ?: "Anak"
-
-            val screenedAtFormatted = formatScreenedAt(screening.screenedAt)
-            val locationNameText = resolveLocationNameText(
-                locationSource = screening.locationSource,
-                latitude = screening.latitude,
-                longitude = screening.longitude,
-                manualRegionCode = screening.manualRegionCode,
-            )
-
-            val syncStatusText = when (screening.syncStatus) {
-                "PENDING" -> "Menunggu dikirim"
-                "SYNCING" -> "Mengirim…"
-                "SYNCED" -> "Terkirim"
-                "FAILED" -> "Gagal dikirim"
-                else -> screening.syncStatus
-            }
-
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    isNotFound = false,
-                    childId = screening.childId,
-                    childName = childName,
-                    gender = screening.gender,
-                    ageMonths = screening.ageMonths,
-                    ageText = "${screening.ageMonths} bulan",
-                    heightCm = screening.heightCm,
-                    heightCmText = "%.1f cm".format(Locale.forLanguageTag("id-ID"), screening.heightCm),
-                    classification = screening.classification,
-                    screenedAtFormatted = screenedAtFormatted,
-                    locationSource = screening.locationSource,
-                    locationNameText = locationNameText,
-                    syncStatusRaw = screening.syncStatus,
-                    syncStatusText = syncStatusText,
-                )
             }
         }
     }

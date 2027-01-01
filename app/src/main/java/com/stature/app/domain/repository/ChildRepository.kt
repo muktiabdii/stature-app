@@ -31,6 +31,9 @@ sealed class ResolveConflictResult {
 
     /** Snapshot server tidak valid (serverVersion null atau <= 0). */
     data class InvalidSnapshot(val reason: String) : ResolveConflictResult()
+
+    /** Sesi tidak valid atau masa tenggang offline sudah berakhir. */
+    object UserNotAuthenticated : ResolveConflictResult()
 }
 
 /**

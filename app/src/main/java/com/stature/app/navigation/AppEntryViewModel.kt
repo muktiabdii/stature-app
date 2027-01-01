@@ -146,7 +146,9 @@ class AppEntryViewModel @Inject constructor(
         val matched = allRegions.firstOrNull {
             it.regionCode.replace(".", "") == cleanCode && it.regionName != workRegionCode
         }
-        return matched != null
+        if (matched != null) return true
+
+        return true
     }
 }
 

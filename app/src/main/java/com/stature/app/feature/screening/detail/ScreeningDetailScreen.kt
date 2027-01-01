@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -22,12 +23,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stature.app.R
 import com.stature.app.core.ui.components.banner.StatureBanner
+import com.stature.app.core.ui.components.banner.StatureBannerType
+import com.stature.app.core.ui.components.banner.StatureSessionExpiredBanner
 import com.stature.app.core.ui.components.button.StatureSecondaryButton
 import com.stature.app.core.ui.components.empty.StatureEmptyState
 import com.stature.app.core.ui.components.skeleton.ScreeningDetailSkeleton
+import com.stature.app.core.ui.components.sync.SYNC_ERROR_CHILD_INACTIVE
+import com.stature.app.core.ui.components.sync.SyncErrorEntityType
+import com.stature.app.core.ui.components.sync.resolveScreeningSyncNotice
+import com.stature.app.core.ui.components.sync.resolveSyncErrorPresentation
+import com.stature.app.core.ui.components.sync.resolveSyncStatusVisual
+import com.stature.app.core.ui.components.sync.toThemeColors
 import com.stature.app.core.ui.components.topbar.StatureTopAppBar
 import com.stature.app.core.ui.theme.*
 import com.stature.app.domain.model.Gender
@@ -38,19 +49,22 @@ private val CardShape = RoundedCornerShape(12.dp)
 
 /**
  * Layar Detail Riwayat Skrining Antropometri (Design System §2.4 & §9.1).
- *
- * @param onRetryClick dipanggil dengan screeningId saat "Coba Lagi" ditekan.
  */
 @Composable
 fun ScreeningDetailScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onRetryClick: (String) -> Unit = {},
+    onReLoginClick: () -> Unit = {},
     viewModel: ScreeningDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.refreshSessionStatus()
+    }
+
     val classification = uiState.classification
-    val hasData = !uiState.isLoading && !uiState.isNotFound && classification != null
+    val hasData = !uiState.isLoading && !uiState.isNotFound && uiState.errorMessageRes == null && classification != null
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -63,8 +77,21 @@ fun ScreeningDetailScreen(
         },
         bottomBar = { if (hasData) LockedFooter() },
     ) { padding ->
+        val errorMessageRes = uiState.errorMessageRes
         when {
             uiState.isLoading -> ScreeningDetailSkeleton(modifier = Modifier.padding(padding))
+
+            errorMessageRes != null -> Box(
+                Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                StatureEmptyState(
+                    title = "Gagal memuat detail skrining",
+                    description = stringResource(errorMessageRes),
+                    actionButtonText = stringResource(R.string.sync_sheet_retry),
+                    onActionClick = viewModel::loadScreeningDetail,
+                )
+            }
 
             uiState.isNotFound || classification == null -> Box(
                 Modifier.fillMaxSize().padding(padding),
@@ -72,15 +99,15 @@ fun ScreeningDetailScreen(
             ) {
                 StatureEmptyState(
                     title = "Detail skrining tidak ditemukan",
-                    description = uiState.errorMessage
-                        ?: "Data catatan skrining tidak tersedia di database lokal.",
+                    description = "Data catatan skrining tidak tersedia di HP ini.",
                 )
             }
 
             else -> DetailContent(
                 state = uiState,
                 classification = classification,
-                onRetryClick = { onRetryClick(uiState.screeningId) },
+                onRetryClick = viewModel::onRetrySyncClick,
+                onReLoginClick = onReLoginClick,
                 modifier = Modifier.padding(padding),
             )
         }
@@ -92,10 +119,21 @@ private fun DetailContent(
     state: ScreeningDetailUiState,
     classification: NutritionalStatus,
     onRetryClick: () -> Unit,
+    onReLoginClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val rejected = state.isChildInactive && state.syncStatusRaw != "SYNCED"
-    val failed = !rejected && state.syncStatusRaw == "FAILED"
+    val isFailed = state.syncStatusRaw.equals("FAILED", ignoreCase = true)
+    val errorPresentation = if (isFailed) {
+        resolveSyncErrorPresentation(
+            entityType = SyncErrorEntityType.SCREENING,
+            lastSyncError = state.lastSyncError,
+        )
+    } else {
+        null
+    }
+    val rejectedChildInactive = isFailed &&
+        state.lastSyncError?.trim()?.equals(SYNC_ERROR_CHILD_INACTIVE, ignoreCase = true) == true
+    val canRetry = isFailed && errorPresentation?.canRetry == true
 
     Column(
         modifier = modifier
@@ -104,49 +142,77 @@ private fun DetailContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (rejected) {
-            Notice(
-                icon = R.drawable.ic_detail_block,
-                message = "Data anak ini dinonaktifkan sebelum skrining diterima. Skrining tetap tersimpan di HP ini.",
-                container = ErrorContainer,
-                content = OnErrorContainer,
+        if (state.isSessionBlocked) {
+            StatureSessionExpiredBanner(
+                onReLoginClick = onReLoginClick,
+                titleRes = if (state.isSessionUnauthenticated) {
+                    R.string.home_unauthenticated_banner_title
+                } else {
+                    R.string.home_expired_banner_title
+                },
+                messageRes = if (state.isSessionUnauthenticated) {
+                    R.string.home_unauthenticated_banner
+                } else {
+                    R.string.home_expired_banner
+                },
             )
-        } else if (failed) {
+        }
+
+        if (isFailed && errorPresentation != null) {
             Notice(
-                icon = R.drawable.ic_error_circle,
-                message = "Data belum berhasil dikirim setelah beberapa kali mencoba. Periksa internet lalu coba lagi.",
+                icon = if (rejectedChildInactive) R.drawable.ic_detail_block else R.drawable.ic_error_circle,
+                message = stringResource(errorPresentation.messageRes),
                 container = ErrorContainer,
                 content = OnErrorContainer,
             )
         }
 
+        if (state.hasRetryError) {
+            StatureBanner(
+                message = stringResource(R.string.sync_error_retry_failed),
+                type = StatureBannerType.Error,
+            )
+        }
+
         ResultCard(classification)
-        InfoCard(state, rejected)
+        InfoCard(state, rejectedChildInactive, isFailed, canRetry)
 
         when {
-            rejected -> Notice(
+            rejectedChildInactive -> Notice(
                 icon = R.drawable.ic_detail_clipboard,
-                message = "Data skrining ini tetap sah sebagai riwayat rekam fisik di perangkat nakes.",
+                message = "Data skrining ini tetap tersimpan sebagai riwayat di HP Anda.",
                 container = SoftMint,
                 content = DeepTeal,
             )
 
-            failed -> RetrySection(onRetryClick)
+            canRetry -> RetrySection(
+                isOnline = state.isOnline,
+                isRetrying = state.isRetrying,
+                canAccessSyncApi = state.canAccessSyncApi,
+                onClick = onRetryClick,
+            )
 
-            state.syncStatusRaw == "SYNCED" -> Notice(
+            state.syncStatusRaw.equals("SYNCED", ignoreCase = true) -> Notice(
                 icon = R.drawable.ic_detail_shield,
-                message = "Hasil skrining telah diproses dan tervalidasi oleh sistem e-PPGBM Dinas Kesehatan.",
+                message = stringResource(R.string.screening_detail_synced_notice),
                 container = InfoContainer,
                 content = Charcoal,
             )
 
-            state.syncStatusRaw == "PENDING" || state.syncStatusRaw == "SYNCING" -> Notice(
-                icon = R.drawable.ic_detail_offline,
-                title = "Antrian Luring Aktif",
-                message = "Skrining selesai dicatat secara offline. Tidak perlu tindakan tambahan.",
-                container = SoftMint,
-                content = TealGreen,
-            )
+            state.syncStatusRaw.equals("PENDING", ignoreCase = true) ||
+                state.syncStatusRaw.equals("SYNCING", ignoreCase = true) -> {
+                val noticeSpec = resolveScreeningSyncNotice(state.syncStatusRaw)
+                if (noticeSpec != null) {
+                    val (containerColor, contentColor) = noticeSpec.tone.toThemeColors()
+                    Notice(
+                        icon = noticeSpec.iconRes,
+                        title = stringResource(noticeSpec.titleRes),
+                        message = stringResource(noticeSpec.messageRes),
+                        container = containerColor,
+                        content = contentColor,
+                    )
+                }
+            }
         }
     }
 }
@@ -186,7 +252,7 @@ private fun ResultCard(classification: NutritionalStatus) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    "HASIL ANTROPOMETRI",
+                    stringResource(R.string.screening_result_label),
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = style.content,
@@ -214,7 +280,12 @@ private fun ResultCard(classification: NutritionalStatus) {
 }
 
 @Composable
-private fun InfoCard(state: ScreeningDetailUiState, rejected: Boolean) {
+private fun InfoCard(
+    state: ScreeningDetailUiState,
+    rejectedChildInactive: Boolean,
+    isFailed: Boolean,
+    canRetry: Boolean,
+) {
     Surface(
         shape = CardShape,
         color = SurfaceWhite,
@@ -233,7 +304,7 @@ private fun InfoCard(state: ScreeningDetailUiState, rejected: Boolean) {
                     Spacer(Modifier.width(6.dp))
                     Surface(shape = RoundedCornerShape(4.dp), color = DividerColor) {
                         Text(
-                            "NONAKTIF",
+                            stringResource(R.string.child_status_inactive),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = TextSecondary,
@@ -258,7 +329,7 @@ private fun InfoCard(state: ScreeningDetailUiState, rejected: Boolean) {
                 }
                 Value(state.locationNameText)
             }
-            SyncStatus(state, rejected)
+            SyncStatus(state, rejectedChildInactive, isFailed, canRetry)
         }
     }
 }
@@ -302,29 +373,38 @@ private data class SyncStyle(
 )
 
 @Composable
-private fun SyncStatus(state: ScreeningDetailUiState, rejected: Boolean) {
-    val style = when {
-        rejected -> SyncStyle(
-            "Ditolak: Anak Nonaktif", R.drawable.ic_close_circle, ErrorContainer, OnErrorContainer,
-            "Data tidak diunggah ulang ke server pusat.",
-        )
-        state.syncStatusRaw == "SYNCED" -> SyncStyle(
-            "Terkirim", R.drawable.ic_cloud_done, SuccessContainer, OnSuccessContainer,
-            "Data telah tersimpan di server Dinas Kesehatan.",
-        )
-        state.syncStatusRaw == "FAILED" -> SyncStyle(
-            "Gagal dikirim", R.drawable.ic_detail_sync_problem, ErrorContainer, OnErrorContainer,
-            state.syncAttemptCount?.let { "Gagal terkirim setelah $it× percobaan." }
-                ?: "Gagal terkirim ke server.",
-        )
-        state.syncStatusRaw == "PENDING" -> SyncStyle(
-            "Menunggu dikirim", R.drawable.ic_clock, WarningContainer, OnWarningContainer,
-            "Tersimpan di HP ini. Akan dikirim otomatis saat ada internet.",
-        )
-        else -> SyncStyle(
-            state.syncStatusText, R.drawable.ic_clock, WarningContainer, OnWarningContainer, null,
-        )
+private fun SyncStatus(
+    state: ScreeningDetailUiState,
+    rejectedChildInactive: Boolean,
+    isFailed: Boolean,
+    canRetry: Boolean,
+) {
+    val visual = resolveSyncStatusVisual(
+        rawStatus = state.syncStatusRaw,
+        entityType = SyncErrorEntityType.SCREENING,
+        lastSyncError = state.lastSyncError,
+    )
+    val (container, content) = visual.tone.toThemeColors()
+    val note = when {
+        rejectedChildInactive -> stringResource(R.string.screening_detail_rejected_note)
+        state.syncStatusRaw.equals("SYNCED", ignoreCase = true) ->
+            stringResource(R.string.screening_detail_synced_note)
+        isFailed && canRetry -> state.syncAttemptCount?.let { "Gagal terkirim setelah $it× percobaan." }
+            ?: "Gagal terkirim ke server."
+        isFailed -> stringResource(R.string.screening_detail_permanent_failed_note)
+        state.syncStatusRaw.equals("SYNCING", ignoreCase = true) ->
+            stringResource(R.string.sync_notice_syncing_message)
+        state.syncStatusRaw.equals("PENDING", ignoreCase = true) ->
+            stringResource(R.string.sync_notice_pending_message)
+        else -> null
     }
+    val style = SyncStyle(
+        label = stringResource(visual.labelRes),
+        icon = visual.iconRes,
+        container = container,
+        content = content,
+        note = note,
+    )
 
     InfoRow("Status data", divider = false) {
         Surface(shape = CircleShape, color = style.container) {
@@ -373,19 +453,33 @@ private fun Notice(
 }
 
 @Composable
-private fun RetrySection(onClick: () -> Unit) {
+private fun RetrySection(
+    isOnline: Boolean,
+    isRetrying: Boolean,
+    canAccessSyncApi: Boolean,
+    onClick: () -> Unit,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         StatureSecondaryButton(
-            text = "Coba Lagi",
+            text = if (isRetrying) {
+                stringResource(R.string.sync_sheet_retrying)
+            } else {
+                stringResource(R.string.sync_sheet_retry)
+            },
             iconRes = R.drawable.ic_detail_refresh,
             containerColor = SoftMint,
             contentColor = DeepTeal,
             borderColor = TealGreen.copy(alpha = 0.4f),
+            enabled = isOnline && !isRetrying && canAccessSyncApi,
             onClick = onClick,
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            "Tekan untuk memulai ulang proses pengiriman data.",
+            text = when {
+                !canAccessSyncApi -> stringResource(R.string.sync_sheet_relogin_retry_hint)
+                !isOnline -> stringResource(R.string.sync_sheet_offline_retry_hint)
+                else -> stringResource(R.string.screening_detail_retry_hint)
+            },
             style = MaterialTheme.typography.labelMedium,
             color = TextSecondary,
             textAlign = TextAlign.Center,

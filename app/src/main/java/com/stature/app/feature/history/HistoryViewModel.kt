@@ -2,6 +2,7 @@ package com.stature.app.feature.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stature.app.R
 import com.stature.app.core.common.clock.AppClock
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.domain.usecase.GetAllActiveScreeningsUseCase
@@ -10,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -37,26 +39,29 @@ class HistoryViewModel @Inject constructor(
 
     private fun observeAllActiveScreenings() {
         viewModelScope.launch(dispatchers.io) {
-            try {
-                _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-                getAllActiveScreeningsUseCase().collect { items ->
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, errorMessageRes = null) }
+            getAllActiveScreeningsUseCase()
+                .catch {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = null,
+                            errorMessageRes = R.string.history_load_error,
+                        )
+                    }
+                }
+                .collect { items ->
                     val todayDate = clock.now().atZone(ZoneId.of("Asia/Jakarta")).toLocalDate()
                     _uiState.update {
                         it.copy(
                             screenings = items,
                             todayDate = todayDate,
                             isLoading = false,
+                            errorMessage = null,
+                            errorMessageRes = null,
                         )
                     }
                 }
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = e.localizedMessage ?: "Gagal memuat riwayat skrining",
-                    )
-                }
-            }
         }
     }
 

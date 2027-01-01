@@ -3,16 +3,21 @@ package com.stature.app.feature.child.form
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.stature.app.R
 import com.stature.app.core.common.clock.AppClock
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
+import com.stature.app.core.common.result.AppResult
 import com.stature.app.core.common.util.DateTimeUtils
+import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.LocalUserRepository
+import com.stature.app.domain.usecase.CheckSessionUseCase
 import com.stature.app.domain.usecase.CreateChildUseCase
 import com.stature.app.domain.usecase.EditChildUseCase
 import com.stature.app.domain.usecase.GetChildDetailUseCase
+import com.stature.app.domain.usecase.SaveChildError
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,6 +36,7 @@ class ChildFormViewModel @Inject constructor(
     private val createChildUseCase: CreateChildUseCase,
     private val editChildUseCase: EditChildUseCase,
     private val getChildDetailUseCase: GetChildDetailUseCase,
+    private val checkSessionUseCase: CheckSessionUseCase,
     private val localUserRepository: LocalUserRepository,
     private val administrativeRegionRepository: AdministrativeRegionRepository,
     private val clock: AppClock,
@@ -45,9 +51,27 @@ class ChildFormViewModel @Inject constructor(
     val uiState: StateFlow<ChildFormUiState> = _uiState.asStateFlow()
 
     init {
+        refreshSessionStatus()
         loadWorkRegionInfo()
         if (isEditMode && childIdArg != null) {
             loadChildForEdit(childIdArg)
+        }
+    }
+
+    /**
+     * Memeriksa status sesi melalui [CheckSessionUseCase] saat form dibuka atau kembali aktif.
+     */
+    fun refreshSessionStatus() {
+        viewModelScope.launch(dispatchers.io) {
+            val isExpired = when (checkSessionUseCase()) {
+                is SessionStatus.Active,
+                is SessionStatus.OfflineGracePeriod,
+                -> false
+                is SessionStatus.Expired,
+                is SessionStatus.Unauthenticated,
+                -> true
+            }
+            _uiState.update { it.copy(isSessionExpired = isExpired) }
         }
     }
 
@@ -60,15 +84,25 @@ class ChildFormViewModel @Inject constructor(
         }
     }
 
-    private fun loadChildForEdit(childId: String) {
+    fun loadChildForEdit(childId: String) {
         viewModelScope.launch(dispatchers.io) {
             try {
-                _uiState.update { it.copy(isLoading = true) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = true,
+                        editLoadFailed = false,
+                        editNotFound = false,
+                        errorMessage = null,
+                        errorMessageRes = null,
+                    )
+                }
                 val child = getChildDetailUseCase(childId).firstOrNull()
                 if (child != null) {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
+                            editLoadFailed = false,
+                            editNotFound = false,
                             name = child.name,
                             dateOfBirth = child.dateOfBirth,
                             displayDateOfBirth = DateTimeUtils.formatIndonesianDate(child.dateOfBirth),
@@ -79,12 +113,26 @@ class ChildFormViewModel @Inject constructor(
                     }
                 } else {
                     _uiState.update {
-                        it.copy(isLoading = false, errorMessage = "Profil anak tidak ditemukan")
+                        it.copy(
+                            isLoading = false,
+                            editLoadFailed = true,
+                            editNotFound = true,
+                            errorMessage = null,
+                            errorMessageRes = R.string.child_form_edit_not_found_title,
+                        )
                     }
                 }
-            } catch (e: Exception) {
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = e.localizedMessage)
+                    it.copy(
+                        isLoading = false,
+                        editLoadFailed = true,
+                        editNotFound = false,
+                        errorMessage = null,
+                        errorMessageRes = R.string.child_form_load_error,
+                    )
                 }
             }
         }
@@ -115,7 +163,7 @@ class ChildFormViewModel @Inject constructor(
 
     fun saveChild() {
         val currentState = _uiState.value
-        if (currentState.isSaving) return
+        if (currentState.isSaving || currentState.isSessionExpired) return
 
         val nameTrimmed = currentState.name.trim()
         val dobTrimmed = currentState.dateOfBirth.trim()
@@ -134,7 +182,7 @@ class ChildFormViewModel @Inject constructor(
                     dobError = "Tanggal lahir tidak boleh di masa depan"
                 }
             } catch (_: Exception) {
-                dobError = "Format tanggal lahir tidak valid (YYYY-MM-DD)"
+                dobError = "Format tanggal lahir tidak valid."
             }
         }
 
@@ -153,23 +201,24 @@ class ChildFormViewModel @Inject constructor(
 
         viewModelScope.launch(dispatchers.io) {
             try {
-                val startTime = System.currentTimeMillis()
                 val localUser = localUserRepository.getLocalUser()
                 if (localUser == null) {
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            errorMessage = "Sesi pengguna tidak ditemukan. Silakan masuk kembali.",
+                            isSessionExpired = true,
+                            errorMessage = null,
+                            errorMessageRes = null,
                         )
                     }
                     return@launch
                 }
 
-                _uiState.update { it.copy(isSaving = true, errorMessage = null) }
+                _uiState.update { it.copy(isSaving = true, errorMessage = null, errorMessageRes = null) }
                 val userId = localUser.userId
                 val regionCode = localUser.workRegionCode
 
-                if (isEditMode && childIdArg != null) {
+                val result = if (isEditMode && childIdArg != null) {
                     editChildUseCase(
                         childId = childIdArg,
                         name = nameTrimmed,
@@ -189,19 +238,31 @@ class ChildFormViewModel @Inject constructor(
                     )
                 }
 
-                // Menjaga durasi loading minimal 800ms agar animasi tombol terlihat halus dan tidak fluktuatif.
-                val elapsedTime = System.currentTimeMillis() - startTime
-                val minLoadingMillis = 800L
-                if (elapsedTime < minLoadingMillis) {
-                    delay(minLoadingMillis - elapsedTime)
+                when (result) {
+                    is AppResult.Success -> {
+                        _uiState.update { it.copy(isSaving = false, saveSuccess = true) }
+                    }
+                    is AppResult.Failure -> when (result.error) {
+                        SaveChildError.UserNotAuthenticated -> {
+                            _uiState.update {
+                                it.copy(
+                                    isSaving = false,
+                                    isSessionExpired = true,
+                                    errorMessage = null,
+                                    errorMessageRes = null,
+                                )
+                            }
+                        }
+                    }
                 }
-
-                _uiState.update { it.copy(isSaving = false, saveSuccess = true) }
-            } catch (e: Exception) {
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
                 _uiState.update {
                     it.copy(
                         isSaving = false,
-                        errorMessage = e.localizedMessage ?: "Gagal menyimpan profil anak",
+                        errorMessage = null,
+                        errorMessageRes = R.string.child_form_save_error,
                     )
                 }
             }

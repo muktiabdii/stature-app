@@ -1,5 +1,6 @@
 package com.stature.app.feature.auth
 
+import androidx.annotation.StringRes
 import com.stature.app.domain.model.SessionStatus
 
 /**
@@ -26,6 +27,8 @@ data class LoginUiState(
     val isLoading: Boolean = false,
     val sessionCheckResult: SessionStatus? = null,
     val loginError: LoginErrorMessage? = null,
+    @param:StringRes val emailErrorRes: Int? = null,
+    @param:StringRes val passwordErrorRes: Int? = null,
     val loginSuccess: Boolean = false,
 )
 
