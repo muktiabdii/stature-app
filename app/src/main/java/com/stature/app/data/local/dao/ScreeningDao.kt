@@ -96,6 +96,19 @@ interface ScreeningDao {
     suspend fun markSynced(screeningId: String, syncStatus: SyncStatus, syncedAt: String)
 
     /**
+     * Tandai skrining sebagai SYNCED hanya jika masih berstatus SYNCING (OF-16).
+     * Mengembalikan jumlah baris berubah (0 = stale/no-op).
+     */
+    @Query(
+        """
+        UPDATE screenings
+        SET sync_status = :syncStatus, synced_at = :syncedAt, last_sync_error = NULL
+        WHERE screening_id = :screeningId AND sync_status = 'SYNCING'
+        """
+    )
+    suspend fun markSyncedIfSyncing(screeningId: String, syncStatus: SyncStatus, syncedAt: String): Int
+
+    /**
      * Tandai skrining sebagai gagal sinkronisasi.
      * sync_attempt_count bertambah satu dan error code disimpan.
      */
@@ -108,6 +121,19 @@ interface ScreeningDao {
         """
     )
     suspend fun markSyncFailed(screeningId: String, syncStatus: SyncStatus, errorCode: String)
+
+    /**
+     * Tandai skrining sebagai gagal hanya jika masih berstatus SYNCING (OF-16).
+     */
+    @Query(
+        """
+        UPDATE screenings
+        SET sync_status = :syncStatus, last_sync_error = :errorCode,
+            sync_attempt_count = sync_attempt_count + 1
+        WHERE screening_id = :screeningId AND sync_status = 'SYNCING'
+        """
+    )
+    suspend fun markSyncFailedIfSyncing(screeningId: String, syncStatus: SyncStatus, errorCode: String): Int
 
     /**
      * Reset semua skrining SYNCING ke PENDING.
@@ -141,6 +167,17 @@ interface ScreeningDao {
     @Query("SELECT COUNT(*) FROM screenings")
     suspend fun count(): Int
 
+    /** Jumlah skrining yang belum berstatus SYNCED (PENDING, SYNCING, FAILED). */
+    @Query("SELECT COUNT(*) FROM screenings WHERE sync_status != 'SYNCED'")
+    suspend fun countUnsynced(): Int
+
+    /**
+     * Menghapus seluruh riwayat skrining lokal saat controlled local cache cleanup
+     * (Checkpoint 7.2C). Wajib dipanggil SEBELUM `children` dihapus (FK RESTRICT).
+     */
+    @Query("DELETE FROM screenings")
+    suspend fun deleteAll(): Int
+
     /** Jumlah total skrining yang tersimpan untuk satu anak. */
     @Query("SELECT COUNT(*) FROM screenings WHERE child_id = :childId")
     suspend fun countByChildId(childId: String): Int
@@ -173,6 +210,18 @@ interface ScreeningDao {
     suspend fun markBatchSyncing(screeningIds: List<String>)
 
     /**
+     * Klaim satu skrining menjadi SYNCING hanya jika masih PENDING (OF-16).
+     */
+    @Query(
+        """
+        UPDATE screenings
+        SET sync_status = 'SYNCING'
+        WHERE screening_id = :screeningId AND sync_status = 'PENDING'
+        """
+    )
+    suspend fun markSyncingIfPending(screeningId: String): Int
+
+    /**
      * Kembalikan status sekumpulan skrining dari SYNCING menjadi PENDING
      * (tanpa menambah sync_attempt_count). Digunakan untuk penanganan error 401/403.
      */
@@ -184,6 +233,18 @@ interface ScreeningDao {
         """
     )
     suspend fun revertSyncingToPending(screeningIds: List<String>)
+
+    /**
+     * Kembalikan satu skrining dari SYNCING ke PENDING (tanpa menambah sync_attempt_count).
+     */
+    @Query(
+        """
+        UPDATE screenings
+        SET sync_status = 'PENDING'
+        WHERE screening_id = :screeningId AND sync_status = 'SYNCING'
+        """
+    )
+    suspend fun revertSyncingToPendingIfSyncing(screeningId: String): Int
 
     /**
      * Tangani kegagalan sementara pada satu skrining (jaringan, 5xx, SERVER_ERROR).
@@ -202,4 +263,19 @@ interface ScreeningDao {
         """
     )
     suspend fun handleTemporaryFailure(screeningId: String)
+
+    /**
+     * Tangani kegagalan sementara pada satu skrining hanya jika masih berstatus SYNCING (OF-16).
+     */
+    @Query(
+        """
+        UPDATE screenings
+        SET
+            sync_attempt_count = sync_attempt_count + 1,
+            sync_status = CASE WHEN (sync_attempt_count + 1) >= 5 THEN 'FAILED' ELSE 'PENDING' END,
+            last_sync_error = CASE WHEN (sync_attempt_count + 1) >= 5 THEN 'RETRY_EXHAUSTED' ELSE last_sync_error END
+        WHERE screening_id = :screeningId AND sync_status = 'SYNCING'
+        """
+    )
+    suspend fun handleTemporaryFailureIfSyncing(screeningId: String): Int
 }

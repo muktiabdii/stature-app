@@ -15,6 +15,7 @@ import com.stature.app.data.remote.api.RegionApiService
 import com.stature.app.data.remote.dto.RegionDataDto
 import com.stature.app.data.remote.dto.RegionDto
 import com.stature.app.data.remote.dto.RegionResponseDto
+import com.stature.app.data.remote.interceptor.SessionRequestTag
 import com.stature.app.domain.inference.InferenceError
 import com.stature.app.domain.inference.InferenceInput
 import com.stature.app.domain.inference.InferenceResult
@@ -109,7 +110,10 @@ class MinimumLoadingDurationTest {
         var callCount: Int = 0
             private set
 
-        override suspend fun getRegions(version: String?): Response<RegionResponseDto> {
+        override suspend fun getRegions(
+            version: String?,
+            expectedSession: SessionRequestTag?,
+        ): Response<RegionResponseDto> {
             callCount++
             if (delayMs > 0L) delay(delayMs)
             failWith?.let { throw it }
@@ -199,13 +203,18 @@ class MinimumLoadingDurationTest {
         )
         val regionRepo = AdministrativeRegionRepositoryImpl(db.administrativeRegionDao())
         val apiFast = FakeRegionApiService(delayMs = 200L)
+        val sessionRepo = FakeSessionRepository(userId = DaoFixtures.localUser.userId)
         val syncUseCaseFast = SyncAdministrativeRegionsUseCase(
             regionApiService = apiFast,
+            database = db,
             regionDao = db.administrativeRegionDao(),
+            localUserDao = db.localUserDao(),
             syncStateDao = db.syncStateDao(),
+            sessionRepository = sessionRepo,
+            commitGate = com.stature.app.domain.session.NoOpSessionCommitGate,
             dispatchers = testDispatchers(mainDispatcherRule.testDispatcher),
         )
-        val vmFast = RegionSetupViewModel(syncUseCaseFast, regionRepo, localUserRepo).apply {
+        val vmFast = RegionSetupViewModel(syncUseCaseFast, regionRepo, localUserRepo, sessionRepo).apply {
             elapsedMillisProvider = { testScheduler.currentTime }
         }
         try {
@@ -240,12 +249,16 @@ class MinimumLoadingDurationTest {
         val apiExact = FakeRegionApiService(delayMs = 5_000L)
         val syncUseCaseExact = SyncAdministrativeRegionsUseCase(
             regionApiService = apiExact,
+            database = db,
             regionDao = db.administrativeRegionDao(),
+            localUserDao = db.localUserDao(),
             syncStateDao = db.syncStateDao(),
+            sessionRepository = sessionRepo,
+            commitGate = com.stature.app.domain.session.NoOpSessionCommitGate,
             dispatchers = testDispatchers(mainDispatcherRule.testDispatcher),
         )
         val tExactStart = testScheduler.currentTime
-        val vmExact = RegionSetupViewModel(syncUseCaseExact, regionRepo, localUserRepo).apply {
+        val vmExact = RegionSetupViewModel(syncUseCaseExact, regionRepo, localUserRepo, sessionRepo).apply {
             elapsedMillisProvider = { testScheduler.currentTime }
         }
         try {
@@ -268,12 +281,16 @@ class MinimumLoadingDurationTest {
         val apiSlow = FakeRegionApiService(delayMs = 5_400L)
         val syncUseCaseSlow = SyncAdministrativeRegionsUseCase(
             regionApiService = apiSlow,
+            database = db,
             regionDao = db.administrativeRegionDao(),
+            localUserDao = db.localUserDao(),
             syncStateDao = db.syncStateDao(),
+            sessionRepository = sessionRepo,
+            commitGate = com.stature.app.domain.session.NoOpSessionCommitGate,
             dispatchers = testDispatchers(mainDispatcherRule.testDispatcher),
         )
         val tSlowStart = testScheduler.currentTime
-        val vmSlow = RegionSetupViewModel(syncUseCaseSlow, regionRepo, localUserRepo).apply {
+        val vmSlow = RegionSetupViewModel(syncUseCaseSlow, regionRepo, localUserRepo, sessionRepo).apply {
             elapsedMillisProvider = { testScheduler.currentTime }
         }
         try {
@@ -296,11 +313,15 @@ class MinimumLoadingDurationTest {
         val apiCancel = FakeRegionApiService(delayMs = 2_000L)
         val syncUseCaseCancel = SyncAdministrativeRegionsUseCase(
             regionApiService = apiCancel,
+            database = db,
             regionDao = db.administrativeRegionDao(),
+            localUserDao = db.localUserDao(),
             syncStateDao = db.syncStateDao(),
+            sessionRepository = sessionRepo,
+            commitGate = com.stature.app.domain.session.NoOpSessionCommitGate,
             dispatchers = testDispatchers(mainDispatcherRule.testDispatcher),
         )
-        val vmCancel = RegionSetupViewModel(syncUseCaseCancel, regionRepo, localUserRepo).apply {
+        val vmCancel = RegionSetupViewModel(syncUseCaseCancel, regionRepo, localUserRepo, sessionRepo).apply {
             elapsedMillisProvider = { testScheduler.currentTime }
         }
         runCurrent()
@@ -316,12 +337,16 @@ class MinimumLoadingDurationTest {
         val apiFail = FakeRegionApiService(delayMs = 150L, failWith = IOException("Offline"))
         val syncUseCaseFail = SyncAdministrativeRegionsUseCase(
             regionApiService = apiFail,
+            database = db,
             regionDao = db.administrativeRegionDao(),
+            localUserDao = db.localUserDao(),
             syncStateDao = db.syncStateDao(),
+            sessionRepository = sessionRepo,
+            commitGate = com.stature.app.domain.session.NoOpSessionCommitGate,
             dispatchers = testDispatchers(mainDispatcherRule.testDispatcher),
         )
         val tFailStart = testScheduler.currentTime
-        val vmFail = RegionSetupViewModel(syncUseCaseFail, regionRepo, localUserRepo).apply {
+        val vmFail = RegionSetupViewModel(syncUseCaseFail, regionRepo, localUserRepo, sessionRepo).apply {
             elapsedMillisProvider = { testScheduler.currentTime }
         }
         try {
@@ -354,11 +379,13 @@ class MinimumLoadingDurationTest {
             performScreeningUseCase = PerformScreeningUseCase(
                 childRepository = childRepo,
                 checkSessionUseCase = checkSession,
+                sessionRepository = sessionRepo,
                 administrativeRegionRepository = regionRepo,
                 screeningRepository = screeningRepo,
                 stuntingClassifier = classifier,
                 syncTrigger = syncTrigger,
                 clock = clock,
+                commitGate = com.stature.app.domain.session.NoOpSessionCommitGate,
             ),
             checkSessionUseCase = checkSession,
             locationProvider = FakeLocationProvider(),

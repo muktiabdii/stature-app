@@ -30,6 +30,13 @@ interface LocalUserDao {
     suspend fun getActiveUser(): LocalUserEntity?
 
     /**
+     * Ambil seluruh baris `local_user` untuk validasi singleton dan deteksi
+     * anomali legacy multi-row tanpa memilih baris secara arbitrer.
+     */
+    @Query("SELECT * FROM local_user")
+    suspend fun getAll(): List<LocalUserEntity>
+
+    /**
      * Perbarui waktu login terakhir.
      * Dipanggil setiap login berhasil tanpa harus mengganti seluruh baris.
      */
@@ -51,4 +58,10 @@ interface LocalUserDao {
      */
     @Query("SELECT * FROM local_user LIMIT 1")
     fun observeActiveUser(): kotlinx.coroutines.flow.Flow<LocalUserEntity?>
+
+    /**
+     * Observasi reaktif seluruh baris `local_user` untuk penegakan singleton fail-closed.
+     */
+    @Query("SELECT * FROM local_user")
+    fun observeAll(): kotlinx.coroutines.flow.Flow<List<LocalUserEntity>>
 }

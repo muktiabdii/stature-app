@@ -1,5 +1,7 @@
 package com.stature.app.domain.repository
 
+import com.stature.app.domain.model.SessionSnapshot
+
 /**
  * Abstraksi akses data sesi untuk domain layer.
  *
@@ -19,4 +21,10 @@ interface SessionRepository {
      * atau null jika tidak tersedia atau tidak dapat didekripsi.
      */
     fun readExpiresAt(): String?
+
+    /**
+     * Mengembalikan snapshot atomik dari metadata sesi saat ini termasuk
+     * generasi sesi, `user_id` terikat, dan status transisi logout.
+     */
+    fun readSessionSnapshot(): SessionSnapshot
 }

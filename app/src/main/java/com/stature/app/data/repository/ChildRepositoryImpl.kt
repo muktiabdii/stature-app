@@ -284,5 +284,72 @@ internal class ChildRepositoryImpl(
     override suspend fun handleChildTemporaryFailure(childId: String) {
         childDao.handleTemporaryFailure(childId)
     }
+
+    override suspend fun claimChildForSync(childId: String, expectedChangeId: String): Boolean {
+        return childDao.markSyncingIfMatching(childId, expectedChangeId) == 1
+    }
+
+    override suspend fun markChildSyncedIfMatching(
+        childId: String,
+        expectedChangeId: String,
+        syncedAt: String,
+        serverVersion: Long,
+    ): Boolean {
+        require(serverVersion > 0L) { "serverVersion must be positive (> 0), got: $serverVersion" }
+        return childDao.markSyncedIfMatching(
+            childId = childId,
+            expectedChangeId = expectedChangeId,
+            syncStatus = SyncStatus.SYNCED,
+            syncedAt = syncedAt,
+            serverVersion = serverVersion,
+        ) == 1
+    }
+
+    override suspend fun markChildSyncFailedIfMatching(
+        childId: String,
+        expectedChangeId: String,
+        errorCode: String,
+    ): Boolean {
+        return childDao.markSyncFailedIfMatching(
+            childId = childId,
+            expectedChangeId = expectedChangeId,
+            syncStatus = SyncStatus.FAILED,
+            errorCode = errorCode,
+        ) == 1
+    }
+
+    override suspend fun saveConflictSnapshotForSyncingChild(
+        snapshot: PendingServerChange,
+        expectedChangeId: String,
+        errorCode: String,
+    ): SaveConflictResult {
+        return database.withTransaction {
+            val localChild = childDao.getById(snapshot.childId)
+                ?: return@withTransaction SaveConflictResult.CHILD_NOT_FOUND
+            if (localChild.syncStatus != SyncStatus.SYNCING || localChild.pendingChangeId != expectedChangeId) {
+                return@withTransaction SaveConflictResult.REJECTED
+            }
+            val saved = pendingChangeDao.upsertWithSnapshotProtection(snapshot.toEntity())
+            if (!saved) {
+                return@withTransaction SaveConflictResult.REJECTED
+            }
+            val rows = childDao.markChildConflictIfMatching(snapshot.childId, expectedChangeId, errorCode)
+            if (rows == 1) SaveConflictResult.SUCCESS else SaveConflictResult.REJECTED
+        }
+    }
+
+    override suspend fun revertSyncingChildToPendingIfMatching(
+        childId: String,
+        expectedChangeId: String,
+    ): Boolean {
+        return childDao.revertSyncingToPendingIfMatching(childId, expectedChangeId) == 1
+    }
+
+    override suspend fun handleChildTemporaryFailureIfMatching(
+        childId: String,
+        expectedChangeId: String,
+    ): Boolean {
+        return childDao.handleTemporaryFailureIfMatching(childId, expectedChangeId) == 1
+    }
 }
 

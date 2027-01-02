@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -457,141 +458,167 @@ private fun LogoutConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // In preview mode (LocalInspectionMode), avoid launching a Dialog window which causes layoutlib snapshot errors.
+    if (LocalInspectionMode.current) {
+        LogoutConfirmationDialogContent(
+            unsyncedCount = unsyncedCount,
+            isLoggingOut = isLoggingOut,
+            onConfirm = onConfirm,
+            onDismiss = onDismiss,
+        )
+    } else {
+        BasicAlertDialog(onDismissRequest = onDismiss) {
+            LogoutConfirmationDialogContent(
+                unsyncedCount = unsyncedCount,
+                isLoggingOut = isLoggingOut,
+                onConfirm = onConfirm,
+                onDismiss = onDismiss,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LogoutConfirmationDialogContent(
+    unsyncedCount: Int,
+    isLoggingOut: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val hasUnsynced = unsyncedCount > 0
 
-    BasicAlertDialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(MaterialTheme.shapes.extraLarge)
-                .background(SurfaceWhite)
-                .padding(24.dp),
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(SurfaceWhite)
+            .padding(24.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(WarningContainer),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(WarningContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_warning_triangle),
-                        contentDescription = null,
-                        tint = OnWarningContainer,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_warning_triangle),
+                    contentDescription = null,
+                    tint = OnWarningContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.profile_logout_dialog_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = DeepTeal,
+                )
+                if (hasUnsynced) {
                     Text(
-                        text = stringResource(R.string.profile_logout_dialog_title),
-                        style = MaterialTheme.typography.titleLarge,
+                        text = stringResource(R.string.profile_logout_dialog_queue_tag),
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
-                        color = DeepTeal,
+                        color = TextSecondary,
                     )
-                    if (hasUnsynced) {
-                        Text(
-                            text = stringResource(R.string.profile_logout_dialog_queue_tag),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = TextSecondary,
-                        )
-                    }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-            if (hasUnsynced) {
-                val prefix = stringResource(R.string.profile_logout_dialog_queue_prefix).trimEnd()
-                val countText = stringResource(R.string.profile_logout_dialog_queue_count, unsyncedCount)
-                val suffix = stringResource(R.string.profile_logout_dialog_queue_suffix).trimStart()
+        if (hasUnsynced) {
+            val prefix = stringResource(R.string.profile_logout_dialog_queue_prefix).trimEnd()
+            val countText = stringResource(R.string.profile_logout_dialog_queue_count, unsyncedCount)
+            val suffix = stringResource(R.string.profile_logout_dialog_queue_suffix).trimStart()
+            Text(
+                text = buildAnnotatedString {
+                    append(prefix)
+                    append(' ')
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = DeepTeal)) {
+                        append(countText)
+                    }
+                    append(' ')
+                    append(suffix)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.profile_logout_dialog_clean_message),
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isLoggingOut,
+            ) {
                 Text(
-                    text = buildAnnotatedString {
-                        append(prefix)
-                        append(' ')
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = DeepTeal)) {
-                            append(countText)
-                        }
-                        append(' ')
-                        append(suffix)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.profile_logout_dialog_clean_message),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    text = stringResource(R.string.profile_logout_dialog_cancel),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TealGreen,
                 )
             }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = onConfirm,
+                enabled = !isLoggingOut,
+                shape = MaterialTheme.shapes.medium,
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp,
+                ),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = ErrorStrong,
+                    contentColor = Color.White,
+                ),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                modifier = Modifier.height(48.dp),
             ) {
-                TextButton(
-                    onClick = onDismiss,
-                    enabled = !isLoggingOut,
-                ) {
+                if (isLoggingOut) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = stringResource(R.string.profile_logout_dialog_cancel),
+                        text = stringResource(R.string.profile_logout_loading),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = TealGreen,
+                        color = Color.White,
                     )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(
-                    onClick = onConfirm,
-                    enabled = !isLoggingOut,
-                    shape = MaterialTheme.shapes.medium,
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                    ),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = ErrorStrong,
-                        contentColor = Color.White,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    modifier = Modifier.height(48.dp),
-                ) {
-                    if (isLoggingOut) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.profile_logout_loading),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                        )
-                    } else {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_logout),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.profile_logout_dialog_confirm),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                        )
-                    }
+                } else {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_logout),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.profile_logout_dialog_confirm),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                    )
                 }
             }
         }
@@ -633,11 +660,13 @@ private fun ProfileScreenPreview() {
 @Composable
 private fun LogoutConfirmationDialogQueuePreview() {
     StatureTheme {
-        LogoutConfirmationDialog(
-            unsyncedCount = 3,
-            isLoggingOut = false,
-            onConfirm = {},
-            onDismiss = {},
-        )
+        Box(modifier = Modifier.padding(16.dp)) {
+            LogoutConfirmationDialogContent(
+                unsyncedCount = 3,
+                isLoggingOut = false,
+                onConfirm = {},
+                onDismiss = {},
+            )
+        }
     }
 }

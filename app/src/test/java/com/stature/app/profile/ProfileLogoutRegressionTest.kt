@@ -51,12 +51,26 @@ class ProfileLogoutRegressionTest {
             error("Not expected in logout regression tests")
         }
 
+        override suspend fun confirmAccountSwitch(confirmationId: String): AppResult<AuthResult, LoginError> {
+            error("Not expected in logout regression tests")
+        }
+
+        override fun cancelAccountSwitch(confirmationId: String) = Unit
+
+        override suspend fun confirmWorkRegionChange(confirmationId: String): AppResult<AuthResult, LoginError> {
+            error("Not expected in logout regression tests")
+        }
+
+        override fun cancelWorkRegionChange(confirmationId: String) = Unit
+
         override suspend fun logout() {
             logoutCallCount++
             gate?.await()
             exceptionToThrow?.let { throw it }
             onLogoutExecuted?.invoke()
         }
+
+        override suspend fun recoverPendingLogoutIfNeeded(): Boolean = false
     }
 
     private fun createViewModel(

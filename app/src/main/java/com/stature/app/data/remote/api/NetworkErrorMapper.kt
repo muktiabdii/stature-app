@@ -2,6 +2,8 @@ package com.stature.app.data.remote.api
 
 import com.stature.app.core.common.result.AppResult
 import com.stature.app.data.remote.dto.ApiErrorDto
+import com.stature.app.data.remote.interceptor.SessionInvalidatedException
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import retrofit2.Response
 import java.io.IOException
@@ -42,6 +44,10 @@ object NetworkErrorMapper {
             } else {
                 AppResult.Failure(toNetworkError(response))
             }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: SessionInvalidatedException) {
+            AppResult.Failure(NetworkError.Unauthorized(e.message ?: "Session invalidated"))
         } catch (e: SocketTimeoutException) {
             AppResult.Failure(NetworkError.Timeout)
         } catch (e: UnknownHostException) {

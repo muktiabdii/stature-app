@@ -7,9 +7,12 @@ import com.stature.app.core.common.result.AppResult
 import com.stature.app.core.common.util.awaitMinimumLoadingDuration
 import com.stature.app.core.common.util.defaultMonotonicMillis
 import com.stature.app.data.remote.api.NetworkError
+import com.stature.app.domain.model.SessionAuthContext
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.LocalUserRepository
+import com.stature.app.domain.repository.SessionRepository
 import com.stature.app.domain.usecase.SyncAdministrativeRegionsUseCase
+import com.stature.app.domain.usecase.findValidAdministrativeRegion
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -27,13 +30,18 @@ private const val ESTIMATED_PROGRESS_MAX = 0.90f
 private const val PROGRESS_TOTAL_STEPS = 50
 
 /**
- * ViewModel untuk mengelola alur penyiapan data wilayah administratif (Fase 4.4.2).
+ * ViewModel untuk mengelola alur penyiapan data wilayah administratif (Fase 4.4.2, OF22, OF23, & OF23.1).
+ *
+ * Mengikat seluruh hasil unduhan dan publikasi [RegionSetupStatus.Success] pada
+ * [SessionAuthContext] awal (`generation` + `userId`), melakukan validasi ulang sesi
+ * setelah [awaitMinimumLoadingDuration], dan mencegah completion/navigasi stale atau ganda.
  */
 @HiltViewModel
 class RegionSetupViewModel @Inject constructor(
     private val syncAdministrativeRegionsUseCase: SyncAdministrativeRegionsUseCase,
     private val administrativeRegionRepository: AdministrativeRegionRepository,
     private val localUserRepository: LocalUserRepository,
+    private val sessionRepository: SessionRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(RegionSetupUiState())
@@ -41,6 +49,8 @@ class RegionSetupViewModel @Inject constructor(
 
     private var downloadJob: Job? = null
     private var progressJob: Job? = null
+    private var verifiedSessionContext: SessionAuthContext? = null
+    private var isCompleting: Boolean = false
     internal var elapsedMillisProvider: () -> Long = ::defaultMonotonicMillis
     internal val isProgressJobActive: Boolean
         get() = progressJob?.isActive == true
@@ -54,6 +64,22 @@ class RegionSetupViewModel @Inject constructor(
         if (downloadJob?.isActive == true) {
             return
         }
+
+        val initialContext = captureEligibleSessionContext()
+        if (initialContext == null) {
+            verifiedSessionContext = null
+            isCompleting = false
+            _uiState.update {
+                it.copy(
+                    progress = 0.0f,
+                    status = RegionSetupStatus.Error(kind = RegionSetupErrorKind.AUTH_ERROR),
+                )
+            }
+            return
+        }
+
+        verifiedSessionContext = null
+        isCompleting = false
 
         downloadJob = viewModelScope.launch {
             try {
@@ -80,6 +106,7 @@ class RegionSetupViewModel @Inject constructor(
                     }
                 }
 
+                // HTTP & sync dijalankan TANPA menahan commit barrier di ViewModel
                 val result = syncAdministrativeRegionsUseCase()
                 val roomCount = administrativeRegionRepository.countRegions()
 
@@ -87,70 +114,133 @@ class RegionSetupViewModel @Inject constructor(
                     is AppResult.Success -> {
                         val activeRegionName = resolveActiveRegionName()
                         if (activeRegionName != null) {
-                            awaitMinimumLoadingDuration(
+                            publishSuccessIfSessionValid(
+                                expectedContext = initialContext,
                                 startedAtMillis = startedAtMillis,
-                                minimumDurationMillis = REGION_SETUP_MIN_LOADING_DURATION_MS,
-                                nowMillis = elapsedMillisProvider,
+                                activeRegionName = activeRegionName,
                             )
-                            progressJob?.cancel()
-                            _uiState.update {
-                                it.copy(
-                                    progress = 1.0f,
-                                    status = RegionSetupStatus.Success(activeRegionName = activeRegionName),
-                                )
-                            }
                         } else {
-                            progressJob?.cancel()
-                            _uiState.update {
-                                it.copy(
-                                    progress = 0.0f,
-                                    status = RegionSetupStatus.Error(kind = RegionSetupErrorKind.REGION_MISSING),
-                                )
-                            }
+                            emitError(RegionSetupErrorKind.REGION_MISSING)
                         }
                     }
                     is AppResult.Failure -> {
+                        // Respons stale/unauthorized akibat perubahan sesi tidak boleh jatuh ke fallback Success (OF23).
+                        if (result.error is NetworkError.Unauthorized || result.error is NetworkError.Forbidden) {
+                            emitError(result.error.toRegionSetupErrorKind())
+                            return@launch
+                        }
                         val activeRegionName = resolveActiveRegionName()
                         if (roomCount > 0 && activeRegionName != null) {
-                            awaitMinimumLoadingDuration(
+                            publishSuccessIfSessionValid(
+                                expectedContext = initialContext,
                                 startedAtMillis = startedAtMillis,
-                                minimumDurationMillis = REGION_SETUP_MIN_LOADING_DURATION_MS,
-                                nowMillis = elapsedMillisProvider,
+                                activeRegionName = activeRegionName,
                             )
-                            progressJob?.cancel()
-                            _uiState.update {
-                                it.copy(
-                                    progress = 1.0f,
-                                    status = RegionSetupStatus.Success(activeRegionName = activeRegionName),
-                                )
-                            }
                         } else {
-                            progressJob?.cancel()
-                            _uiState.update {
-                                it.copy(
-                                    progress = 0.0f,
-                                    status = RegionSetupStatus.Error(kind = result.error.toRegionSetupErrorKind()),
-                                )
-                            }
+                            emitError(result.error.toRegionSetupErrorKind())
                         }
                     }
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
-                progressJob?.cancel()
                 Log.e(TAG, "RegionSetupViewModel: exception in startRegionDownload()", e)
-                _uiState.update {
-                    it.copy(
-                        progress = 0.0f,
-                        status = RegionSetupStatus.Error(kind = RegionSetupErrorKind.UNKNOWN),
-                    )
-                }
+                emitError(RegionSetupErrorKind.UNKNOWN)
             } finally {
                 progressJob?.cancel()
                 progressJob = null
             }
         }
+    }
+
+    /**
+     * Memvalidasi & mengunci satu kali completion tombol **Mulai** terhadap [SessionAuthContext]
+     * yang menghasilkan [RegionSetupStatus.Success]. Mengembalikan `null` jika duplikat atau sesi berubah.
+     */
+    fun consumeAuthorizedCompletion(): SessionAuthContext? {
+        if (isCompleting) return null
+        if (_uiState.value.status !is RegionSetupStatus.Success) return null
+        val context = verifiedSessionContext ?: return null
+        if (!isSessionContextStillValid(context)) {
+            verifiedSessionContext = null
+            emitError(RegionSetupErrorKind.AUTH_ERROR)
+            return null
+        }
+        isCompleting = true
+        return context
+    }
+
+    /**
+     * Mereset state completion ketika navigation/prerequisite guard menolak penyelesaian.
+     */
+    fun onCompletionRejected() {
+        isCompleting = false
+        verifiedSessionContext = null
+        emitError(RegionSetupErrorKind.AUTH_ERROR)
+    }
+
+    private suspend fun publishSuccessIfSessionValid(
+        expectedContext: SessionAuthContext,
+        startedAtMillis: Long,
+        activeRegionName: String,
+    ) {
+        // Loading delay selalu di luar lock/commit barrier
+        awaitMinimumLoadingDuration(
+            startedAtMillis = startedAtMillis,
+            minimumDurationMillis = REGION_SETUP_MIN_LOADING_DURATION_MS,
+            nowMillis = elapsedMillisProvider,
+        )
+
+        val localUser = localUserRepository.getLocalUser()
+        if (!isSessionContextStillValid(expectedContext) ||
+            (localUser != null && localUser.userId != expectedContext.userId)
+        ) {
+            emitError(RegionSetupErrorKind.AUTH_ERROR)
+            return
+        }
+
+        progressJob?.cancel()
+        verifiedSessionContext = expectedContext
+        isCompleting = false
+        _uiState.update {
+            it.copy(
+                progress = 1.0f,
+                status = RegionSetupStatus.Success(activeRegionName = activeRegionName),
+            )
+        }
+    }
+
+    private fun emitError(kind: RegionSetupErrorKind) {
+        progressJob?.cancel()
+        verifiedSessionContext = null
+        isCompleting = false
+        _uiState.update {
+            it.copy(
+                progress = 0.0f,
+                status = RegionSetupStatus.Error(kind = kind),
+            )
+        }
+    }
+
+    private fun captureEligibleSessionContext(): SessionAuthContext? {
+        val snapshot = sessionRepository.readSessionSnapshot()
+        if (snapshot.isTransitionInProgress ||
+            snapshot.hasCorruptedCredentials ||
+            snapshot.hasWorkRegionMismatch
+        ) {
+            return null
+        }
+        val userId = snapshot.userId?.takeIf { it.isNotBlank() } ?: return null
+        return SessionAuthContext(generation = snapshot.generation, userId = userId)
+    }
+
+    private fun isSessionContextStillValid(expected: SessionAuthContext): Boolean {
+        val snapshot = sessionRepository.readSessionSnapshot()
+        return !snapshot.isTransitionInProgress &&
+            !snapshot.hasCorruptedCredentials &&
+            !snapshot.hasWorkRegionMismatch &&
+            snapshot.generation == expected.generation &&
+            snapshot.userId == expected.userId
     }
 
     private fun NetworkError.toRegionSetupErrorKind(): RegionSetupErrorKind = when (this) {
@@ -169,32 +259,13 @@ class RegionSetupViewModel @Inject constructor(
         val user = localUserRepository.getLocalUser()
         val workRegionCode = user?.workRegionCode ?: return null
 
-        var region = administrativeRegionRepository.getRegionByCode(workRegionCode)
+        val exact = administrativeRegionRepository.getRegionByCode(workRegionCode)
+        val validRegion = findValidAdministrativeRegion(
+            workRegionCode = workRegionCode,
+            exact = exact,
+            allRegions = { administrativeRegionRepository.getAllRegions() },
+        ) ?: return null
 
-        if (region == null || region.regionName == workRegionCode) {
-            val cleanCode = workRegionCode.replace(".", "")
-            val allRegions = administrativeRegionRepository.getAllRegions()
-            val matchedRegion = allRegions.firstOrNull {
-                it.regionCode.replace(".", "") == cleanCode && it.regionName != workRegionCode
-            }
-            if (matchedRegion != null) {
-                region = matchedRegion
-            }
-        }
-
-        if (region != null && region.regionName.isNotBlank() && region.regionName != workRegionCode) {
-            return region.regionName
-        }
-
-        // Jika master wilayah terunduh (> 1 entitas), coba selesaikan hierarki nama wilayahnya
-        if (administrativeRegionRepository.countRegions() > 1) {
-            val hierarchy = administrativeRegionRepository.resolveRegionHierarchy(workRegionCode)
-            if (hierarchy.isNotBlank()) {
-                return hierarchy
-            }
-            return workRegionCode
-        }
-
-        return null
+        return validRegion.regionName.trim()
     }
 }

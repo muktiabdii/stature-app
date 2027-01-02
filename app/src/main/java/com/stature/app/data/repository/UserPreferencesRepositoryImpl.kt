@@ -11,12 +11,12 @@ internal class UserPreferencesRepositoryImpl(
     private val preferencesStorage: UserPreferencesStorage,
 ) : UserPreferencesRepository {
 
-    override fun isPrivacyConsentAccepted(): Flow<Boolean> =
-        preferencesStorage.isPrivacyConsentAccepted
+    override fun isPrivacyConsentAccepted(userId: String): Flow<Boolean> =
+        preferencesStorage.isPrivacyConsentAccepted(userId)
 
-    override suspend fun getPrivacyConsentAccepted(): Boolean =
-        preferencesStorage.getPrivacyConsentAccepted()
+    override suspend fun getPrivacyConsentAccepted(userId: String): Boolean =
+        preferencesStorage.getPrivacyConsentAccepted(userId)
 
-    override suspend fun setPrivacyConsentAccepted(accepted: Boolean) =
-        preferencesStorage.setPrivacyConsentAccepted(accepted)
+    override suspend fun setPrivacyConsentAccepted(userId: String, accepted: Boolean) =
+        preferencesStorage.setPrivacyConsentAccepted(userId, accepted)
 }

@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +28,7 @@ import com.stature.app.core.ui.components.navigation.StatureNavTab
 import com.stature.app.feature.auth.LoginScreen
 import com.stature.app.feature.auth.privacy.PrivacyConsentScreen
 import com.stature.app.feature.auth.region.AdministrativeRegionSetupScreen
+import com.stature.app.feature.auth.region.WorkRegionMismatchScreen
 import com.stature.app.feature.child.detail.ChildDetailScreen
 import com.stature.app.feature.child.form.ChildFormScreen
 import com.stature.app.feature.child.list.ChildListScreen
@@ -69,6 +73,7 @@ fun AppNavHost(
         is AppStartupState.Unauthenticated -> Auth
         is AppStartupState.RequiresPrivacyConsent -> PrivacyConsent
         is AppStartupState.RequiresRegionSetup -> RegionSetup
+        is AppStartupState.WorkRegionMismatch -> WorkRegionMismatch
         is AppStartupState.Ready -> Home
         else -> Auth
     }
@@ -77,6 +82,7 @@ fun AppNavHost(
         coroutineScope.launch {
             val destination = appEntryViewModel.resolvePostLoginDestination()
             when (destination) {
+                PostAuthDestination.Auth -> Unit
                 PostAuthDestination.PrivacyConsent -> {
                     navController.navigate(PrivacyConsent) {
                         popUpTo(Auth) { inclusive = true }
@@ -84,6 +90,11 @@ fun AppNavHost(
                 }
                 PostAuthDestination.RegionSetup -> {
                     navController.navigate(RegionSetup) {
+                        popUpTo(Auth) { inclusive = true }
+                    }
+                }
+                PostAuthDestination.WorkRegionMismatch -> {
+                    navController.navigate(WorkRegionMismatch) {
                         popUpTo(Auth) { inclusive = true }
                     }
                 }
@@ -161,9 +172,40 @@ fun AppNavHost(
 
         composable<RegionSetup> {
             AdministrativeRegionSetupScreen(
-                onStartClick = {
-                    navController.navigate(Home) {
-                        popUpTo(RegionSetup) { inclusive = true }
+                onStartClick = { authorizedContext ->
+                    appEntryViewModel.onRegionSetupCompleted(authorizedContext) { decision ->
+                        when (decision) {
+                            RegionSetupCompletionResult.NavigateHome -> {
+                                navController.navigate(Home) {
+                                    popUpTo(RegionSetup) { inclusive = true }
+                                }
+                            }
+                            RegionSetupCompletionResult.RedirectAuth -> {
+                                navController.navigate(Auth) {
+                                    popUpTo(0) { inclusive = true }
+                                }
+                            }
+                            RegionSetupCompletionResult.Blocked -> {
+                                appEntryViewModel.checkStartupState()
+                            }
+                        }
+                    }
+                },
+            )
+        }
+
+        composable<WorkRegionMismatch> {
+            var isLoggingOut by remember { mutableStateOf(false) }
+            WorkRegionMismatchScreen(
+                isLoggingOut = isLoggingOut,
+                onLogoutClick = {
+                    if (isLoggingOut) return@WorkRegionMismatchScreen
+                    isLoggingOut = true
+                    appEntryViewModel.logoutFromBlockedState {
+                        isLoggingOut = false
+                        navController.navigate(Auth) {
+                            popUpTo(0) { inclusive = true }
+                        }
                     }
                 },
             )

@@ -9,24 +9,19 @@ import com.stature.app.domain.model.SessionStatus
  * Menggunakan satu data class dengan field terpisah agar nilai form (email,
  * password) tetap ada selama request berlangsung dan tidak perlu disimpan
  * ulang oleh UI saat state berubah.
- *
- * [sessionCheckResult] diisi setelah [LoginViewModel.checkSession] selesai.
- * null berarti pemeriksaan belum dijalankan. UI menggunakan nilai ini untuk
- * memutuskan apakah perlu menampilkan form login atau melanjutkan ke layar
- * berikutnya.
- *
- * [isLoading] mencakup dua operasi: pemeriksaan sesi dan proses login.
- *
- * [loginError] berisi pesan error yang siap ditampilkan ke pengguna, atau
- * null jika tidak ada error aktif. Error dibersihkan saat pengguna memperbarui
- * input.
  */
 data class LoginUiState(
     val email: String = "",
     val password: String = "",
     val isLoading: Boolean = false,
+    val isSwitchingAccount: Boolean = false,
+    val isChangingWorkRegion: Boolean = false,
     val sessionCheckResult: SessionStatus? = null,
     val loginError: LoginErrorMessage? = null,
+    val accountSwitchBlockedUnsyncedCount: Int = 0,
+    val accountSwitchBlockedHasUnresolvedConflict: Boolean = false,
+    val pendingAccountSwitchConfirmationId: String? = null,
+    val pendingWorkRegionChangeConfirmationId: String? = null,
     @param:StringRes val emailErrorRes: Int? = null,
     @param:StringRes val passwordErrorRes: Int? = null,
     val loginSuccess: Boolean = false,
@@ -53,6 +48,18 @@ enum class LoginErrorMessage {
 
     /** Terjadi gangguan di server, coba lagi nanti. */
     SERVER_ERROR,
+
+    /** Pemulihan keluar akun belum selesai sehingga login baru ditolak sementara. */
+    SESSION_RECOVERY_PENDING,
+
+    /** Perangkat masih menyimpan data akun lain; login berbeda diblokir sementara (7.2C). */
+    ACCOUNT_SWITCH_BLOCKED,
+
+    /** Wilayah kerja akun berubah tetapi masih ada data/konflik belum selesai (7.2C.1 / OF-19). */
+    WORK_REGION_CHANGE_BLOCKED,
+
+    /** Data lokal tidak dapat diverifikasi kepemilikannya; login diblokir (fail-closed). */
+    UNVERIFIED_LEGACY_DATA,
 
     /** Error tidak dikenal — coba lagi. */
     UNKNOWN,

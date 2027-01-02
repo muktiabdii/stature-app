@@ -20,32 +20,48 @@ private val Context.userPreferencesDataStore: DataStore<Preferences> by preferen
 
 /**
  * Penyimpanan preferensi pengguna berbasis DataStore Preferences.
+ *
+ * **OF-12 (Checkpoint 7.2C):**
+ * Privacy consent disimpan **per akun** (`privacy_consent_accepted_user_<userId>`).
+ * Key boolean global lama (`privacy_consent_accepted`) TIDAK diwariskan kepada
+ * akun manapun tanpa persetujuan eksplisit per akun.
  */
 @Singleton
 class UserPreferencesStorage @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
-    private val privacyConsentKey = booleanPreferencesKey("privacy_consent_accepted")
+    private fun consentKeyForUser(userId: String): Preferences.Key<Boolean> =
+        booleanPreferencesKey("privacy_consent_accepted_user_${userId.trim()}")
 
-    val isPrivacyConsentAccepted: Flow<Boolean> = context.userPreferencesDataStore.data
-        .catch { exception ->
-            if (exception is IOException) {
-                emit(emptyPreferences())
-            } else {
-                throw exception
+    fun isPrivacyConsentAccepted(userId: String): Flow<Boolean> {
+        val normalizedId = userId.trim()
+        if (normalizedId.isEmpty()) {
+            return kotlinx.coroutines.flow.flowOf(false)
+        }
+        val key = consentKeyForUser(normalizedId)
+        return context.userPreferencesDataStore.data
+            .catch { exception ->
+                if (exception is IOException) {
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
+                }
             }
-        }
-        .map { preferences ->
-            preferences[privacyConsentKey] ?: false
-        }
-
-    suspend fun getPrivacyConsentAccepted(): Boolean {
-        return isPrivacyConsentAccepted.first()
+            .map { preferences ->
+                preferences[key] ?: false
+            }
     }
 
-    suspend fun setPrivacyConsentAccepted(accepted: Boolean) {
+    suspend fun getPrivacyConsentAccepted(userId: String): Boolean {
+        return isPrivacyConsentAccepted(userId).first()
+    }
+
+    suspend fun setPrivacyConsentAccepted(userId: String, accepted: Boolean) {
+        val normalizedId = userId.trim()
+        require(normalizedId.isNotEmpty()) { "userId must not be blank when persisting privacy consent" }
+        val key = consentKeyForUser(normalizedId)
         context.userPreferencesDataStore.edit { preferences ->
-            preferences[privacyConsentKey] = accepted
+            preferences[key] = accepted
         }
     }
 }

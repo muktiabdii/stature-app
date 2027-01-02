@@ -169,6 +169,30 @@ interface ChildDao {
     )
 
     /**
+     * Tandai profil sebagai SYNCED hanya jika masih berstatus SYNCING dengan
+     * `pending_change_id` yang sama dengan perubahan yang dikirim (OF-16).
+     * Mengembalikan jumlah baris yang berubah (0 = stale/no-op).
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = :syncStatus, synced_at = :syncedAt,
+            server_version = :serverVersion,
+            last_sync_error = NULL, pending_change_id = NULL
+        WHERE child_id = :childId
+          AND sync_status = 'SYNCING'
+          AND pending_change_id = :expectedChangeId
+        """
+    )
+    suspend fun markSyncedIfMatching(
+        childId: String,
+        expectedChangeId: String,
+        syncStatus: SyncStatus,
+        syncedAt: String,
+        serverVersion: Long,
+    ): Int
+
+    /**
      * Tandai profil sebagai konflik (CONFLICT).
      * Data lokal dan pending_change_id tetap dipertahankan.
      */
@@ -180,6 +204,25 @@ interface ChildDao {
         """
     )
     suspend fun markChildConflict(childId: String, errorCode: String)
+
+    /**
+     * Tandai profil sebagai konflik hanya jika masih berstatus SYNCING dengan
+     * `pending_change_id` yang sama (OF-16). Mengembalikan jumlah baris berubah.
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = 'CONFLICT', last_sync_error = :errorCode
+        WHERE child_id = :childId
+          AND sync_status = 'SYNCING'
+          AND pending_change_id = :expectedChangeId
+        """
+    )
+    suspend fun markChildConflictIfMatching(
+        childId: String,
+        expectedChangeId: String,
+        errorCode: String,
+    ): Int
 
     /**
      * Tandai profil sebagai gagal sinkronisasi.
@@ -194,6 +237,27 @@ interface ChildDao {
         """
     )
     suspend fun markSyncFailed(childId: String, syncStatus: SyncStatus, errorCode: String)
+
+    /**
+     * Tandai profil sebagai gagal sinkronisasi hanya jika masih berstatus SYNCING dengan
+     * `pending_change_id` yang sama (OF-16). Mengembalikan jumlah baris berubah.
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = :syncStatus, last_sync_error = :errorCode,
+            sync_attempt_count = sync_attempt_count + 1
+        WHERE child_id = :childId
+          AND sync_status = 'SYNCING'
+          AND pending_change_id = :expectedChangeId
+        """
+    )
+    suspend fun markSyncFailedIfMatching(
+        childId: String,
+        expectedChangeId: String,
+        syncStatus: SyncStatus,
+        errorCode: String,
+    ): Int
 
     /**
      * Reset semua profil SYNCING ke PENDING.
@@ -260,6 +324,18 @@ interface ChildDao {
     @Query("SELECT COUNT(*) FROM children")
     suspend fun count(): Int
 
+    /** Jumlah profil yang belum berstatus SYNCED (PENDING, SYNCING, FAILED, CONFLICT). */
+    @Query("SELECT COUNT(*) FROM children WHERE sync_status != 'SYNCED'")
+    suspend fun countUnsynced(): Int
+
+    /**
+     * Menghapus seluruh profil anak saat controlled local cache cleanup (Checkpoint 7.2C).
+     * Wajib dipanggil SETELAH `screenings` dan `pending_server_changes` dihapus dan
+     * hanya setelah verifikasi tidak ada data unsynced/konflik.
+     */
+    @Query("DELETE FROM children")
+    suspend fun deleteAll(): Int
+
     /**
      * Ubah status sekumpulan profil dari PENDING menjadi SYNCING secara atomik.
      * Hanya profil yang masih berstatus PENDING yang diperbarui.
@@ -274,6 +350,21 @@ interface ChildDao {
     suspend fun markBatchSyncing(childIds: List<String>)
 
     /**
+     * Klaim satu profil menjadi SYNCING hanya jika masih PENDING dengan `pending_change_id`
+     * yang diharapkan. Mengembalikan jumlah baris berubah (0 = sudah diubah/diklaim).
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = 'SYNCING'
+        WHERE child_id = :childId
+          AND sync_status = 'PENDING'
+          AND pending_change_id = :expectedChangeId
+        """
+    )
+    suspend fun markSyncingIfMatching(childId: String, expectedChangeId: String): Int
+
+    /**
      * Kembalikan status sekumpulan profil dari SYNCING menjadi PENDING
      * (tanpa menambah sync_attempt_count). Digunakan untuk penanganan error 401/403.
      */
@@ -285,6 +376,21 @@ interface ChildDao {
         """
     )
     suspend fun revertSyncingToPending(childIds: List<String>)
+
+    /**
+     * Kembalikan satu profil dari SYNCING ke PENDING hanya jika masih memiliki
+     * `pending_change_id` yang sama (OF-16). Tidak mengubah `sync_attempt_count`.
+     */
+    @Query(
+        """
+        UPDATE children
+        SET sync_status = 'PENDING'
+        WHERE child_id = :childId
+          AND sync_status = 'SYNCING'
+          AND pending_change_id = :expectedChangeId
+        """
+    )
+    suspend fun revertSyncingToPendingIfMatching(childId: String, expectedChangeId: String): Int
 
     /**
      * Tangani kegagalan sementara pada satu profil (jaringan, 5xx, SERVER_ERROR).
@@ -303,4 +409,22 @@ interface ChildDao {
         """
     )
     suspend fun handleTemporaryFailure(childId: String)
+
+    /**
+     * Tangani kegagalan sementara hanya jika masih berstatus SYNCING dengan
+     * `pending_change_id` yang sama (OF-16). Mengembalikan jumlah baris berubah.
+     */
+    @Query(
+        """
+        UPDATE children
+        SET
+            sync_attempt_count = sync_attempt_count + 1,
+            sync_status = CASE WHEN (sync_attempt_count + 1) >= 5 THEN 'FAILED' ELSE 'PENDING' END,
+            last_sync_error = CASE WHEN (sync_attempt_count + 1) >= 5 THEN 'RETRY_EXHAUSTED' ELSE last_sync_error END
+        WHERE child_id = :childId
+          AND sync_status = 'SYNCING'
+          AND pending_change_id = :expectedChangeId
+        """
+    )
+    suspend fun handleTemporaryFailureIfMatching(childId: String, expectedChangeId: String): Int
 }

@@ -17,6 +17,10 @@ object Auth
 @Serializable
 object PrivacyConsent
 
+/** Layar fail-closed saat wilayah kerja akun tidak cocok dengan data lokal (Checkpoint 7.2C.1). */
+@Serializable
+object WorkRegionMismatch
+
 /** Penyiapan data wilayah administratif setelah persetujuan privasi (Fase 4.4.2). */
 @Serializable
 object RegionSetup

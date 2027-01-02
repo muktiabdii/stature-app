@@ -29,6 +29,46 @@ sealed class LoginError {
     /** Gangguan di sisi server (5xx). */
     data class ServerError(val statusCode: Int) : LoginError()
 
+    /** Pemulihan logout sebelumnya belum selesai; login diblokir sementara (fail-closed). */
+    data object SessionRecoveryPending : LoginError()
+
+    /**
+     * Perangkat masih menyimpan data akun sebelumnya yang belum selesai dikirim/diselesaikan.
+     * Tidak membocorkan identitas atau informasi kesehatan akun sebelumnya.
+     */
+    data class AccountSwitchBlocked(
+        val unsyncedCount: Int = 0,
+        val hasUnresolvedConflictSnapshot: Boolean = false,
+    ) : LoginError()
+
+    /**
+     * Data akun sebelumnya sudah aman untuk dibersihkan, membutuhkan konfirmasi eksplisit Nakes.
+     * [confirmationId] hanya valid dalam memori selama konteks login tidak berubah/kedaluwarsa.
+     */
+    data class AccountSwitchConfirmationRequired(
+        val confirmationId: String,
+    ) : LoginError()
+
+    /** Data operasional lokal ada tetapi kepemilikannya tidak dapat diverifikasi (fail-closed). */
+    data object UnverifiedLegacyData : LoginError()
+
+    /**
+     * Wilayah kerja akun sama berubah, tetapi masih terdapat data/konflik belum selesai.
+     * Transisi diblokir secara fail-closed tanpa menghapus data lokal.
+     */
+    data class WorkRegionChangeBlocked(
+        val unsyncedCount: Int = 0,
+        val hasUnresolvedConflictSnapshot: Boolean = false,
+    ) : LoginError()
+
+    /**
+     * Wilayah kerja akun sama berubah dan seluruh data lama sudah `SYNCED`;
+     * membutuhkan konfirmasi eksplisit sebelum pembersihan cache wilayah lama.
+     */
+    data class WorkRegionChangeConfirmationRequired(
+        val confirmationId: String,
+    ) : LoginError()
+
     /**
      * Error yang tidak terklasifikasi, termasuk kegagalan menyimpan token
      * ke secure storage setelah login berhasil di sisi jaringan.

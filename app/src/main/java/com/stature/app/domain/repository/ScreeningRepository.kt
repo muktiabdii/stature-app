@@ -135,5 +135,17 @@ interface ScreeningRepository {
      * Tangani kegagalan sementara pada satu skrining (jaringan, 5xx, SERVER_ERROR).
      */
     suspend fun handleScreeningTemporaryFailure(screeningId: String)
+
+    // ── Conditional operation-identity mutations (Checkpoint 7.2B.1 / OF-16) ────
+
+    suspend fun claimScreeningForSync(screeningId: String): Boolean = false
+
+    suspend fun markScreeningSyncedIfSyncing(screeningId: String, syncedAt: String): Boolean = false
+
+    suspend fun markScreeningSyncFailedIfSyncing(screeningId: String, errorCode: String): Boolean = false
+
+    suspend fun revertSyncingScreeningToPendingIfSyncing(screeningId: String): Boolean = false
+
+    suspend fun handleScreeningTemporaryFailureIfSyncing(screeningId: String): Boolean = false
 }
 

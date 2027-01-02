@@ -13,11 +13,13 @@ import com.stature.app.domain.location.LocationProvider
 import com.stature.app.domain.model.ActiveScreeningItem
 import com.stature.app.domain.model.AdministrativeRegion
 import com.stature.app.domain.model.Child
+import com.stature.app.domain.model.DataOwnership
 import com.stature.app.domain.model.Gender
 import com.stature.app.domain.model.LocalUser
 import com.stature.app.domain.model.NutritionalStatus
 import com.stature.app.domain.model.PendingServerChange
 import com.stature.app.domain.model.Screening
+import com.stature.app.domain.model.SessionSnapshot
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.ChildRepository
 import com.stature.app.domain.repository.LocalUserRepository
@@ -123,15 +125,32 @@ internal class FakeClock(var current: Instant) : AppClock {
 internal class FakeSessionRepository(
     var token: String? = "fake-jwt-token",
     var expiresAt: String? = TEST_EXPIRES_AT.toString(),
+    var userId: String? = TEST_USER_ID,
+    var generation: Long = 0L,
+    var isLogoutInProgress: Boolean = false,
+    var isLoginInProgress: Boolean = false,
+    var hasCorruptedCredentials: Boolean = false,
+    var dataOwnership: DataOwnership = DataOwnership(),
 ) : SessionRepository {
     override fun readToken(): String? = token
     override fun readExpiresAt(): String? = expiresAt
+    override fun readSessionSnapshot(): SessionSnapshot = SessionSnapshot(
+        generation = generation,
+        token = token,
+        expiresAt = expiresAt,
+        userId = userId,
+        isLogoutInProgress = isLogoutInProgress,
+        isLoginInProgress = isLoginInProgress,
+        hasCorruptedCredentials = hasCorruptedCredentials,
+        dataOwnership = dataOwnership,
+    )
 }
 
 internal class FakeLocalUserRepository(
     initialUser: LocalUser? = testLocalUser(),
 ) : LocalUserRepository {
     private val userFlow = MutableStateFlow(initialUser)
+    var overrideAllUsers: List<LocalUser>? = null
 
     var user: LocalUser?
         get() = userFlow.value
@@ -149,7 +168,12 @@ internal class FakeLocalUserRepository(
         userFlow.value = LocalUser(userId, workRegionCode, lastLoginAt, name, email)
     }
 
-    override suspend fun getLocalUser(): LocalUser? = userFlow.value
+    override suspend fun getLocalUser(): LocalUser? =
+        (overrideAllUsers ?: listOfNotNull(userFlow.value)).singleOrNull()
+
+    override suspend fun getAllLocalUsers(): List<LocalUser> =
+        overrideAllUsers ?: listOfNotNull(userFlow.value)
+
     override fun observeLocalUser(): Flow<LocalUser?> = userFlow
     override suspend fun updateLastLoginAt(lastLoginAt: String) {
         userFlow.value = userFlow.value?.copy(lastLoginAt = lastLoginAt)

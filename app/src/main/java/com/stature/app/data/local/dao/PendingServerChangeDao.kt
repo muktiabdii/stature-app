@@ -96,7 +96,7 @@ interface PendingServerChangeDao {
      * Hapus semua perubahan server yang tertunda.
      */
     @Query("DELETE FROM pending_server_changes")
-    suspend fun deleteAll()
+    suspend fun deleteAll(): Int
 
     /**
      * Ambil semua perubahan server yang tertunda.

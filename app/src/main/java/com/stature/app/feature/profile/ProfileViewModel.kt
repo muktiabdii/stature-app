@@ -10,6 +10,7 @@ import com.stature.app.domain.repository.LocalUserRepository
 import com.stature.app.domain.repository.ScreeningRepository
 import com.stature.app.domain.sync.SyncStatusObserver
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,6 +75,9 @@ class ProfileViewModel @Inject constructor(
                     authRepository.logout()
                 }
                 true
+            } catch (ce: CancellationException) {
+                dialogStateFlow.update { it.copy(isLoggingOut = false) }
+                throw ce
             } catch (_: Exception) {
                 false
             }

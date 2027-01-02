@@ -219,10 +219,22 @@ Ketentuan:
 - Database Room menggunakan skema versi 2 dengan migrasi eksplisit `MIGRATION_1_2` untuk menambahkan kolom `server_version INTEGER DEFAULT NULL` pada tabel `children` dan `pending_server_changes` tanpa migrasi destruktif.
 - Operasi yang melibatkan beberapa perubahan data (seperti penyelesaian konflik dan penerapan data pull) wajib menggunakan transaksi Room (`database.withTransaction`).
 - Jangan melakukan panggilan jaringan di dalam transaksi database.
-- Interceptor menangani penambahan token autentikasi.
+- Interceptor menangani penambahan token autentikasi. Endpoint `/sync/*` **wajib** membawa `SessionRequestTag` in-memory; request sync tanpa tag maupun sesi yang tidak valid (`userId == null`, transisi aktif, korupsi, generasi berbeda, atau kedaluwarsa) ditolak dengan `SessionInvalidatedException`. Endpoint `/auth/login` tidak pernah mengirim header `Authorization` lama.
+- `SecureTokenStorage` mengimplementasikan `SessionStorage` dengan synchronous `commit()` untuk `session_generation`, `session_user_id`, `session_transition_state` (`IDLE` / `LOGIN_IN_PROGRESS` / `LOGOUT_IN_PROGRESS` / `ACCOUNT_SWITCH_IN_PROGRESS` / `REGION_CHANGE_IN_PROGRESS`), `session_transition_phase` (`NONE` / `CLEANUP_PENDING` / `CLEANUP_COMMITTED` / `CREDENTIALS_STAGED`), durable ownership (`data_owner_state`, `last_data_owner_user_id`), serta metadata wilayah kerja (`last_work_region_code`, `work_region_mismatch`). Read path bebas disk write; korupsi ditandai melalui `hasCorruptedCredentials` dan diinvalidasi secara eksplisit pada dispatcher IO tanpa menghapus ownership.
+- **Lock Ordering (ketat, tidak pernah ditahan saat HTTP, ONNX, GPS, maupun cancellation WorkManager):**
+  1. `AuthRepositoryImpl.transitionMutex` (serialisasi login/logout/account-switch/region-change/recovery)
+  2. `SyncManager.syncMutex` (serialisasi siklus sinkronisasi)
+  3. `SessionCommitBarrier` / `SessionCommitGate` (shared non-network DB-commit barrier untuk transisi sesi, commit DB sinkronisasi, mutasi lokal `CreateChild`/`EditChild`/`PerformScreening`/`ResolveChildConflict`, dan retry manual)
+  4. `Room database.withTransaction`
+  5. `SecureTokenStorage.lock` (in-memory + SharedPreferences lokal)
+- Catatan keterbatasan platform: pada `SharedPreferencesImpl.commit()`, map in-memory dapat berubah sebelum hasil tulis disk dikembalikan `false`. Oleh karena itu kegagalan `commit()` selalu ditangani secara fail-closed (`LOGOUT_IN_PROGRESS` / penolakan aktivasi sesi).
 - Respons `401` dan `403` harus diterjemahkan menjadi status sesi yang sesuai.
-- Kegagalan autentikasi tidak boleh menyebabkan penghapusan data lokal.
+- Kegagalan autentikasi atau logout tidak boleh menyebabkan penghapusan data operasional lokal (`children`, `screenings`, `pending_server_changes`, `sync_state`, `administrative_regions`).
+- Mutasi push/recovery pada `ChildDao` dan `ScreeningDao` bersifat kondisional berdasarkan status `SYNCING` (dan `pending_change_id` untuk profil anak); zero affected rows diperlakukan sebagai stale no-op.
 - Repository bertanggung jawab mengoordinasikan sumber data lokal dan remote sesuai aturan offline-first.
+- Kebijakan *backend-assisted legacy recovery* untuk `DataOwnershipState.UNVERIFIED` dan resolusi server-side atas data unsynced wilayah lama pasca-perubahan otorisasi dicatat sebagai pengembangan masa depan (saat ini fail-closed).
+- `CheckOperationalSyncPrerequisiteUseCase` menjadi sumber tunggal syarat operational sync (`SessionStatus.Active`, privacy consent per akun di `UserPreferencesStorage`, kecocokan record wilayah non-placeholder aktif via `findValidAdministrativeRegion`, dan `!hasWorkRegionMismatch`) yang ditegakkan pada `AppEntryViewModel`, `SyncManager`, dan `SyncWorker`. `SyncAdministrativeRegionsUseCase` mengabaikan retained `ADMINISTRATIVE_REGIONS` cursor (`version = null`) selama wilayah akun aktif belum valid, menjalankan validasi ulang sesi + transaksi Room atomik (`regionDao.upsertAll` & `syncStateDao.upsert`) di dalam `SessionCommitGate` (OF23; HTTP tetap di luar gate), dan `RegionSetupViewModel` memakai predicate validitas yang sama. Saat `work_region_mismatch` aktif, `AppEntryViewModel` mengarahkan ke layar fail-closed `WorkRegionMismatch` (blokir baca & mutasi wilayah lama; logout aman tetap tersedia).
+- **Status Checkpoint 7.2 (`COMPLETE`):** Seluruh `15/15` test cases (`399/399` manual checks, `187/187` unit tests / `23` suites, `16/16` visual checks, lint `0` errors / `70` existing warnings, `0` open blocker) dan resolusi `OF-01` s.d. `OF23.1` telah ditutup; matriks penerimaan lengkap dan keterbatasan pengujian terdokumentasi di `docs/domain-rules.md` §1.
 
 ## 8. Alur Skrining
 
@@ -241,8 +253,9 @@ Hasil skrining tidak boleh ditampilkan seolah berhasil apabila inferensi atau pe
 
 ## 9. Sinkronisasi & Optimistic Concurrency Control (OCC)
 
-- `SyncWorker` menggunakan `@HiltWorker` dan bertugas memanggil `SyncManager`.
+- `SyncWorker` menggunakan `@HiltWorker`, memeriksa `CheckSessionUseCase` (`SessionStatus.Active` saja) sebagai *defense-in-depth* sebelum memanggil `SyncManager`, sehingga pekerjaan WorkManager yang sudah terjadwal tidak mengakses API saat `OfflineGracePeriod`, `Expired`, `Unauthenticated`, atau `LOGOUT_IN_PROGRESS`.
 - `SyncManager` menggunakan `Mutex.tryLock()` untuk menjamin hanya satu siklus sinkronisasi yang berjalan pada satu waktu, mencegah eksekusi paralel antara WorkManager (periodik/one-time) dan pemicu manual dari UI.
+- Sebelum menjalankan push/pull, `SyncManager` memvalidasi sesi `Active` dan menangkap `SessionAuthContext` (`generation`, `userId`) immutable; konteks diverifikasi ulang sebelum menerapkan respons atau memajukan cursor di Room.
 - Observasi konektivitas dikelola oleh `ConnectivityObserver` (`CONNECTIVITY_SERVICE`), sedangkan pemantauan status WorkManager dilakukan via `SyncStatusObserver`.
 - Urutan proses sinkronisasi:
     1. **Reset `SYNCING` tertinggal**: Mengembalikan entitas `SYNCING` ke `PENDING` (tanpa menyentuh `CONFLICT` atau `FAILED`).

@@ -71,6 +71,8 @@ class SyncErrorAndSessionRegressionTest {
         connectivityObserver = connectivity,
         syncStatusObserver = syncStatus,
         checkSessionUseCase = CheckSessionUseCase(sessionRepo, localUserRepo, sessionClock),
+        sessionRepository = sessionRepo,
+        commitGate = com.stature.app.domain.session.NoOpSessionCommitGate,
         dispatchers = testDispatchers(mainDispatcherRule.testDispatcher),
     )
 
@@ -115,6 +117,8 @@ class SyncErrorAndSessionRegressionTest {
         connectivityObserver = connectivity,
         syncTrigger = syncTrigger,
         checkSessionUseCase = CheckSessionUseCase(sessionRepo, localUserRepo, sessionClock),
+        sessionRepository = sessionRepo,
+        commitGate = com.stature.app.domain.session.NoOpSessionCommitGate,
         dispatchers = testDispatchers(mainDispatcherRule.testDispatcher),
         savedStateHandle = SavedStateHandle(mapOf("screeningId" to screeningId)),
     )
@@ -439,7 +443,12 @@ class SyncErrorAndSessionRegressionTest {
         val snap = conflictSnapshot()
         val pendingRepo = ControllablePendingServerChangeRepository(listOf(snap))
         val childRepo = ControllableChildRepository(listOf(child), pendingRepo)
-        val useCase = ResolveChildConflictUseCase(childRepo, checkSession)
+        val useCase = ResolveChildConflictUseCase(
+            childRepo,
+            checkSession,
+            sessionRepo,
+            com.stature.app.domain.session.NoOpSessionCommitGate,
+        )
 
         val beforeChild = childRepo.snapshot
         val beforeSnapshot = pendingRepo.snapshot
@@ -474,7 +483,12 @@ class SyncErrorAndSessionRegressionTest {
         val snapB = conflictSnapshot(childId = "child-conflict-2", serverVersion = 5L)
         val pendingRepoB = ControllablePendingServerChangeRepository(listOf(snapB))
         val childRepoB = ControllableChildRepository(listOf(childB), pendingRepoB)
-        val useCaseB = ResolveChildConflictUseCase(childRepoB, checkSession)
+        val useCaseB = ResolveChildConflictUseCase(
+            childRepoB,
+            checkSession,
+            sessionRepo,
+            com.stature.app.domain.session.NoOpSessionCommitGate,
+        )
 
         clock.current = TEST_BASE_TIME
         assertEquals(ResolveConflictResult.Success, useCaseB.resolveReapplyLocalData(childB.childId))
@@ -498,7 +512,12 @@ class SyncErrorAndSessionRegressionTest {
         val pendingRepo = ControllablePendingServerChangeRepository(listOf(snap))
         val childRepo = ControllableChildRepository(listOf(child), pendingRepo)
         val checkSession = CheckSessionUseCase(sessionRepo, localUserRepo, clock)
-        val useCase = ResolveChildConflictUseCase(childRepo, checkSession)
+        val useCase = ResolveChildConflictUseCase(
+            childRepo,
+            checkSession,
+            sessionRepo,
+            com.stature.app.domain.session.NoOpSessionCommitGate,
+        )
 
         val vm = ConflictResolutionViewModel(
             childRepository = childRepo,

@@ -27,8 +27,8 @@ class PrivacyConsentViewModel @Inject constructor(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
-            savePrivacyConsentUseCase(accepted = true)
-            _uiState.update { it.copy(isLoading = false, isConsentSaved = true) }
+            val saved = savePrivacyConsentUseCase(accepted = true)
+            _uiState.update { it.copy(isLoading = false, isConsentSaved = saved) }
         }
     }
 }

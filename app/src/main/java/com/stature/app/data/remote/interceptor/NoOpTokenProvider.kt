@@ -10,4 +10,5 @@ import javax.inject.Inject
  */
 class NoOpTokenProvider @Inject constructor() : TokenProvider {
     override fun getToken(): String? = null
+    override fun getTokenForSession(expectedGeneration: Long, expectedUserId: String?): String? = null
 }

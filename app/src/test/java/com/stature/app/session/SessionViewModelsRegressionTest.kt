@@ -56,16 +56,19 @@ class SessionViewModelsRegressionTest {
         val getChildDetailUseCase = GetChildDetailUseCase(childRepo)
         val getChildScreeningsUseCase = GetChildScreeningsUseCase(screeningRepo)
         val getChildrenUseCase = GetChildrenUseCase(childRepo)
-        val createChildUseCase = CreateChildUseCase(childRepo, checkSessionUseCase, syncTrigger)
-        val editChildUseCase = EditChildUseCase(childRepo, checkSessionUseCase, syncTrigger)
+        val commitGate = com.stature.app.domain.session.NoOpSessionCommitGate
+        val createChildUseCase = CreateChildUseCase(childRepo, checkSessionUseCase, sessionRepo, syncTrigger, commitGate)
+        val editChildUseCase = EditChildUseCase(childRepo, checkSessionUseCase, sessionRepo, syncTrigger, commitGate)
         val performScreeningUseCase = PerformScreeningUseCase(
             childRepository = childRepo,
             checkSessionUseCase = checkSessionUseCase,
+            sessionRepository = sessionRepo,
             administrativeRegionRepository = regionRepo,
             screeningRepository = screeningRepo,
             stuntingClassifier = classifier,
             syncTrigger = syncTrigger,
             clock = appClock,
+            commitGate = commitGate,
         )
     }
 

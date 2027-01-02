@@ -10,6 +10,8 @@ import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.model.canAccessApi
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.ScreeningRepository
+import com.stature.app.domain.repository.SessionRepository
+import com.stature.app.domain.session.SessionCommitGate
 import com.stature.app.domain.sync.ConnectivityObserver
 import com.stature.app.domain.sync.SyncTrigger
 import com.stature.app.domain.usecase.CheckSessionUseCase
@@ -43,6 +45,8 @@ class ScreeningDetailViewModel @Inject constructor(
     private val connectivityObserver: ConnectivityObserver,
     private val syncTrigger: SyncTrigger,
     private val checkSessionUseCase: CheckSessionUseCase,
+    private val sessionRepository: SessionRepository,
+    private val commitGate: SessionCommitGate,
     private val dispatchers: CoroutineDispatchers,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -63,7 +67,15 @@ class ScreeningDetailViewModel @Inject constructor(
      */
     fun refreshSessionStatus() {
         viewModelScope.launch(dispatchers.io) {
-            applySessionStatus(checkSessionUseCase())
+            val snapshot = sessionRepository.readSessionSnapshot()
+            if (snapshot.isTransitionInProgress ||
+                snapshot.hasCorruptedCredentials ||
+                snapshot.hasWorkRegionMismatch
+            ) {
+                applySessionStatus(SessionStatus.Unauthenticated)
+            } else {
+                applySessionStatus(checkSessionUseCase())
+            }
         }
     }
 
@@ -169,46 +181,85 @@ class ScreeningDetailViewModel @Inject constructor(
         _uiState.update { it.copy(isRetrying = true, hasRetryError = false) }
 
         viewModelScope.launch {
-            val sessionStatus = withContext(dispatchers.io) { checkSessionUseCase() }
-            applySessionStatus(sessionStatus)
-            if (!sessionStatus.canAccessApi) {
+            val initialSnapshot = withContext(dispatchers.io) { sessionRepository.readSessionSnapshot() }
+            if (initialSnapshot.isTransitionInProgress ||
+                initialSnapshot.hasCorruptedCredentials ||
+                initialSnapshot.hasWorkRegionMismatch
+            ) {
+                applySessionStatus(SessionStatus.Unauthenticated)
                 _uiState.update { it.copy(isRetrying = false) }
                 return@launch
             }
 
-            val resetSucceeded = try {
+            val gateResult = try {
                 withContext(dispatchers.io) {
-                    screeningRepository.resetFailedScreeningForRetry(current.screeningId)
+                    commitGate.withLock {
+                        val currentSnapshot = sessionRepository.readSessionSnapshot()
+                        if (currentSnapshot.isTransitionInProgress ||
+                            currentSnapshot.hasCorruptedCredentials ||
+                            currentSnapshot.hasWorkRegionMismatch ||
+                            currentSnapshot.generation != initialSnapshot.generation
+                        ) {
+                            return@withLock RetryOutcome.SessionInvalid(SessionStatus.Unauthenticated)
+                        }
+                        val sessionStatus = checkSessionUseCase()
+                        if (sessionStatus !is SessionStatus.Active ||
+                            currentSnapshot.userId != sessionStatus.user.userId
+                        ) {
+                            return@withLock RetryOutcome.SessionInvalid(sessionStatus)
+                        }
+                        screeningRepository.resetFailedScreeningForRetry(current.screeningId)
+                        RetryOutcome.ResetSucceeded
+                    }
                 }
-                true
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: RuntimeException) {
-                false
+                RetryOutcome.ResetFailed
             }
 
-            if (!resetSucceeded) {
-                _uiState.update { it.copy(isRetrying = false, hasRetryError = true) }
-                return@launch
-            }
+            when (gateResult) {
+                is RetryOutcome.SessionInvalid -> {
+                    applySessionStatus(gateResult.status)
+                    _uiState.update { it.copy(isRetrying = false) }
+                }
+                is RetryOutcome.ResetFailed -> {
+                    _uiState.update { it.copy(isRetrying = false, hasRetryError = true) }
+                }
+                is RetryOutcome.ResetSucceeded -> {
+                    val postSnapshot = withContext(dispatchers.io) { sessionRepository.readSessionSnapshot() }
+                    val enqueueSucceeded = if (!postSnapshot.isTransitionInProgress &&
+                        !postSnapshot.hasWorkRegionMismatch &&
+                        postSnapshot.generation == initialSnapshot.generation
+                    ) {
+                        try {
+                            syncTrigger.triggerOneTimeSync()
+                            true
+                        } catch (_: RuntimeException) {
+                            false
+                        }
+                    } else {
+                        false
+                    }
 
-            val enqueueSucceeded = try {
-                syncTrigger.triggerOneTimeSync()
-                true
-            } catch (_: RuntimeException) {
-                false
-            }
-
-            _uiState.update {
-                it.copy(
-                    isRetrying = false,
-                    syncStatusRaw = "PENDING",
-                    lastSyncError = null,
-                    syncAttemptCount = 0,
-                    hasRetryError = !enqueueSucceeded,
-                )
+                    _uiState.update {
+                        it.copy(
+                            isRetrying = false,
+                            syncStatusRaw = "PENDING",
+                            lastSyncError = null,
+                            syncAttemptCount = 0,
+                            hasRetryError = !enqueueSucceeded,
+                        )
+                    }
+                }
             }
         }
+    }
+
+    private sealed class RetryOutcome {
+        data class SessionInvalid(val status: SessionStatus) : RetryOutcome()
+        data object ResetFailed : RetryOutcome()
+        data object ResetSucceeded : RetryOutcome()
     }
 
     private suspend fun resolveLocationNameText(

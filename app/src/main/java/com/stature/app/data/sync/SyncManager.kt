@@ -2,18 +2,27 @@ package com.stature.app.data.sync
 
 import android.util.Log
 import androidx.room.withTransaction
+import com.stature.app.core.common.clock.AppClock
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.core.common.result.AppResult
 import com.stature.app.data.local.dao.ChildDao
+import com.stature.app.data.local.dao.LocalUserDao
 import com.stature.app.data.local.dao.PendingServerChangeDao
 import com.stature.app.data.local.dao.ScreeningDao
 import com.stature.app.data.local.database.StatureDatabase
 import com.stature.app.data.local.entity.SyncStatus
 import com.stature.app.data.remote.api.NetworkError
+import com.stature.app.data.session.SessionCommitBarrier
+import com.stature.app.domain.model.DataOwnershipState
+import com.stature.app.domain.model.SessionAuthContext
+import com.stature.app.domain.repository.SessionRepository
+import com.stature.app.domain.usecase.CheckOperationalSyncPrerequisiteUseCase
+import com.stature.app.domain.usecase.OperationalSyncPrerequisiteResult
 import com.stature.app.domain.usecase.PullSyncSummary
 import com.stature.app.domain.usecase.PullSyncUseCase
 import com.stature.app.domain.usecase.PushSyncSummary
 import com.stature.app.domain.usecase.PushSyncUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -24,21 +33,24 @@ private const val TAG = "SyncManager"
 /**
  * Orchestrator utama sinkronisasi offline-first aplikasi Stature (Fase 6.2.3).
  *
- * Bertanggung jawab mengorkestrasi alur sinkronisasi lengkap:
- * 1. Reset status SYNCING yang tertinggal dari sesi sebelumnya.
- * 2. Push data lokal PENDING ke server ([PushSyncUseCase]).
- * 3. Terapkan `pending_server_changes` untuk profil yang sudah `SYNCED`.
- * 4. Pull data profil dari server ([PullSyncUseCase]).
- * 5. Mencegah eksekusi bersamaan via [Mutex].
+ * **Lock ordering (Checkpoint 7.2B.1):**
+ * `syncMutex` (Level 2) → `SessionCommitBarrier` (Level 3) →
+ * `Room transaction` (Level 4) → `SecureTokenStorage.lock` (Level 5).
+ * `SessionCommitBarrier` TIDAK PERNAH ditahan melintasi HTTP request.
  */
 @Singleton
 class SyncManager @Inject constructor(
     private val pushSyncUseCase: PushSyncUseCase,
     private val pullSyncUseCase: PullSyncUseCase,
+    private val localUserDao: LocalUserDao,
+    private val sessionRepository: SessionRepository,
+    private val checkOperationalSyncPrerequisiteUseCase: CheckOperationalSyncPrerequisiteUseCase,
+    private val commitBarrier: SessionCommitBarrier,
     private val childDao: ChildDao,
     private val screeningDao: ScreeningDao,
     private val pendingServerChangeDao: PendingServerChangeDao,
     private val database: StatureDatabase,
+    private val clock: AppClock,
     private val dispatchers: CoroutineDispatchers,
 ) {
     private val syncMutex = Mutex()
@@ -55,22 +67,30 @@ class SyncManager @Inject constructor(
         }
 
         try {
+            // 0 & 1. Tangkap konteks autentikasi dari SATU snapshot atomik & reset SYNCING tertinggal
+            //        di bawah commitBarrier yang sama (OF-15 & OF-16).
+            val authContext = commitBarrier.withLock {
+                val ctx = captureActiveAuthContextLocked() ?: return@withLock null
+                resetStuckSyncingData()
+                ctx
+            } ?: run {
+                Log.i(TAG, "Sync aborted: session is not Active.")
+                return@withContext SyncResult.Failure(
+                    error = NetworkError.Unauthorized("Session is not active for sync."),
+                )
+            }
+
             Log.i(TAG, "Starting synchronization cycle...")
 
-            // 1. Reset status SYNCING yang tertinggal saat startup/restart
-            resetStuckSyncingData()
-
-            // 2. Eksekusi PushSyncUseCase
+            // 2. Eksekusi PushSyncUseCase (HTTP di luar commitBarrier)
             var pushSummary: PushSyncSummary? = null
-            when (val pushResult = pushSyncUseCase()) {
+            when (val pushResult = pushSyncUseCase(expectedContext = authContext)) {
                 is AppResult.Failure -> {
                     val error = pushResult.error
                     Log.w(TAG, "Push phase failed: $error")
-                    // Jika 401/403 (unauthorized/forbidden), langsung hentikan sync
                     if ((error is NetworkError.Unauthorized) || (error is NetworkError.Forbidden)) {
                         return@withContext SyncResult.Failure(error = error, pushSummary = null)
                     }
-                    // Jika error jaringan total (NoConnectivity / Timeout), hentikan proses sync
                     if ((error is NetworkError.NoConnectivity) || (error is NetworkError.Timeout)) {
                         return@withContext SyncResult.Failure(error = error, pushSummary = null)
                     }
@@ -81,12 +101,22 @@ class SyncManager @Inject constructor(
                 }
             }
 
-            // 3. Terapkan pending_server_changes yang sudah aman (profil lokal berstatus SYNCED)
-            val pendingAppliedCount = processPendingServerChanges()
+            // 3. Terapkan pending_server_changes di bawah commitBarrier
+            val pendingAppliedCount = commitBarrier.withLock {
+                if (!isContextStillActive(authContext)) return@withLock -1
+                processPendingServerChanges(authContext)
+            }
+            if (pendingAppliedCount < 0) {
+                Log.w(TAG, "Sync aborted after push phase due to session change/invalidation.")
+                return@withContext SyncResult.Failure(
+                    error = NetworkError.Unauthorized("Session invalidated after push phase."),
+                    pushSummary = pushSummary,
+                )
+            }
 
-            // 4. Eksekusi PullSyncUseCase
+            // 4. Eksekusi PullSyncUseCase (HTTP di luar commitBarrier)
             var pullSummary: PullSyncSummary? = null
-            when (val pullResult = pullSyncUseCase()) {
+            when (val pullResult = pullSyncUseCase(expectedContext = authContext)) {
                 is AppResult.Failure -> {
                     val error = pullResult.error
                     Log.w(TAG, "Pull phase failed: $error")
@@ -108,6 +138,8 @@ class SyncManager @Inject constructor(
                 pullSummary = pullSummary,
                 pendingChangesAppliedCount = pendingAppliedCount,
             )
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             Log.e(TAG, "Unexpected exception during synchronization cycle", e)
             SyncResult.Failure(
@@ -119,8 +151,30 @@ class SyncManager @Inject constructor(
     }
 
     /**
-     * Reset entitas yang tertinggal dalam status SYNCING menjadi PENDING.
+     * Validasi & tangkap [SessionAuthContext] dari SATU pembacaan [SessionSnapshot]
+     * dan singleton `local_user` (OF-15 & OF-17).
      */
+    private suspend fun captureActiveAuthContextLocked(): SessionAuthContext? {
+        val snapshot = sessionRepository.readSessionSnapshot()
+        if (snapshot.isTransitionInProgress || snapshot.hasCorruptedCredentials || snapshot.hasWorkRegionMismatch) {
+            return null
+        }
+        val userId = snapshot.userId?.takeIf { it.isNotBlank() } ?: return null
+        val localUser = localUserDao.getAll().singleOrNull() ?: return null
+        if (userId != localUser.userId) return null
+        val ownership = snapshot.dataOwnership
+        if (ownership.state == DataOwnershipState.UNVERIFIED) return null
+        if (ownership.state == DataOwnershipState.OWNED && ownership.ownerUserId != localUser.userId) return null
+        if (!snapshot.isActiveFor(snapshot.generation, userId, clock.now())) return null
+        if (checkOperationalSyncPrerequisiteUseCase() !is OperationalSyncPrerequisiteResult.Ready) return null
+        return SessionAuthContext(generation = snapshot.generation, userId = userId)
+    }
+
+    private fun isContextStillActive(authContext: SessionAuthContext): Boolean {
+        val snapshot = sessionRepository.readSessionSnapshot()
+        return snapshot.isActiveFor(authContext.generation, authContext.userId, clock.now())
+    }
+
     private suspend fun resetStuckSyncingData() {
         try {
             childDao.resetStuckSyncing()
@@ -131,41 +185,24 @@ class SyncManager @Inject constructor(
         }
     }
 
-    /**
-     * Proses dan terapkan perubahan server yang tertunda di `pending_server_changes`.
-     *
-     * Hanya profil lokal yang sudah berstatus `SYNCED` yang diperbarui `record_status`-nya,
-     * dengan syarat timestamp `server_updated_at` tidak lebih tua daripada `updated_at` lokal.
-     * Jika `server_updated_at` lebih tua, baris tertunda dianggap kedaluwarsa dan dihapus.
-     * Profil lokal yang `PENDING`, `SYNCING`, atau `FAILED` TIDAK ditimpa dan barisnya tetap disimpan.
-     */
-    private suspend fun processPendingServerChanges(): Int {
+    private suspend fun processPendingServerChanges(authContext: SessionAuthContext): Int {
         val pendingChanges = pendingServerChangeDao.getAll()
         if (pendingChanges.isEmpty()) return 0
 
         var appliedCount = 0
-
         for (change in pendingChanges) {
+            if (!isContextStillActive(authContext)) break
             try {
                 database.withTransaction {
+                    if (!isContextStillActive(authContext)) return@withTransaction
                     val localChild = childDao.getById(change.childId)
                     if ((localChild != null) && (localChild.syncStatus == SyncStatus.SYNCED)) {
                         if (isServerNewerOrEqual(change.serverUpdatedAt, localChild.updatedAt)) {
-                            // Versi server lebih baru atau sama -> terapkan record_status
                             childDao.updateRecordStatus(change.childId, change.recordStatus.name)
                             pendingServerChangeDao.deleteByChildId(change.childId)
                             appliedCount++
-                            Log.i(
-                                TAG,
-                                "Applied pending server change record_status=${change.recordStatus} for synced child ${change.childId}",
-                            )
                         } else {
-                            // Versi server lebih tua -> kedaluwarsa, hapus baris tertunda tanpa mengubah profil lokal
                             pendingServerChangeDao.deleteByChildId(change.childId)
-                            Log.i(
-                                TAG,
-                                "Deleted expired pending server change for child ${change.childId} (server=${change.serverUpdatedAt}, local=${localChild.updatedAt})",
-                            )
                         }
                     }
                 }
@@ -173,7 +210,6 @@ class SyncManager @Inject constructor(
                 Log.e(TAG, "Failed to process pending server change for child ${change.childId}", e)
             }
         }
-
         return appliedCount
     }
 

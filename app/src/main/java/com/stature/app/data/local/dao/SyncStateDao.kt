@@ -34,6 +34,13 @@ interface SyncStateDao {
     suspend fun getByKey(syncKey: String): SyncStateEntity?
 
     /**
+     * Menghapus metadata sinkronisasi tertentu (misal `"CHILDREN"` saat controlled
+     * cache cleanup atau tanpa menyentuh `"ADMINISTRATIVE_REGIONS"`).
+     */
+    @Query("DELETE FROM sync_state WHERE sync_key = :syncKey")
+    suspend fun deleteByKey(syncKey: String): Int
+
+    /**
      * Perbarui cursor dan waktu sinkronisasi terakhir yang berhasil.
      * Dipanggil setelah satu halaman pull berhasil diterapkan ke database.
      */

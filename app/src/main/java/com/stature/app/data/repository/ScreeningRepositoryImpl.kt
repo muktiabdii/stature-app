@@ -122,5 +122,25 @@ internal class ScreeningRepositoryImpl(
     override suspend fun handleScreeningTemporaryFailure(screeningId: String) {
         screeningDao.handleTemporaryFailure(screeningId)
     }
+
+    override suspend fun claimScreeningForSync(screeningId: String): Boolean {
+        return screeningDao.markSyncingIfPending(screeningId) == 1
+    }
+
+    override suspend fun markScreeningSyncedIfSyncing(screeningId: String, syncedAt: String): Boolean {
+        return screeningDao.markSyncedIfSyncing(screeningId, SyncStatus.SYNCED, syncedAt) == 1
+    }
+
+    override suspend fun markScreeningSyncFailedIfSyncing(screeningId: String, errorCode: String): Boolean {
+        return screeningDao.markSyncFailedIfSyncing(screeningId, SyncStatus.FAILED, errorCode) == 1
+    }
+
+    override suspend fun revertSyncingScreeningToPendingIfSyncing(screeningId: String): Boolean {
+        return screeningDao.revertSyncingToPendingIfSyncing(screeningId) == 1
+    }
+
+    override suspend fun handleScreeningTemporaryFailureIfSyncing(screeningId: String): Boolean {
+        return screeningDao.handleTemporaryFailureIfSyncing(screeningId) == 1
+    }
 }
 

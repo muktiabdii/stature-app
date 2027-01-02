@@ -17,6 +17,13 @@ sealed interface AppStartupState {
     /** Persetujuan privasi disetujui tetapi master data wilayah belum tersimpan di lokal. Navigasi ke AdministrativeRegionSetupScreen. */
     object RequiresRegionSetup : AppStartupState
 
+    /**
+     * Terdeteksi ketidakcocokan wilayah kerja akun (`work_region_mismatch`).
+     * Akses operasional & baca data wilayah lama diblokir (fail-closed) hingga diselesaikan;
+     * opsi keluar/autentikasi ulang tetap tersedia (Checkpoint 7.2C.1).
+     */
+    object WorkRegionMismatch : AppStartupState
+
     /** Pengguna terautentikasi, persetujuan privasi diberikan, dan data wilayah lokal tersedia. Navigasi ke Home. */
     object Ready : AppStartupState
 }

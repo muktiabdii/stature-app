@@ -38,17 +38,20 @@ class SessionUseCasesRegressionTest {
         val syncTrigger = FakeSyncTrigger()
 
         val checkSessionUseCase = CheckSessionUseCase(sessionRepo, localUserRepo, sessionClock)
+        val commitGate = com.stature.app.domain.session.NoOpSessionCommitGate
         val performScreeningUseCase = PerformScreeningUseCase(
             childRepository = childRepo,
             checkSessionUseCase = checkSessionUseCase,
+            sessionRepository = sessionRepo,
             administrativeRegionRepository = regionRepo,
             screeningRepository = screeningRepo,
             stuntingClassifier = classifier,
             syncTrigger = syncTrigger,
             clock = appClock,
+            commitGate = commitGate,
         )
-        val createChildUseCase = CreateChildUseCase(childRepo, checkSessionUseCase, syncTrigger)
-        val editChildUseCase = EditChildUseCase(childRepo, checkSessionUseCase, syncTrigger)
+        val createChildUseCase = CreateChildUseCase(childRepo, checkSessionUseCase, sessionRepo, syncTrigger, commitGate)
+        val editChildUseCase = EditChildUseCase(childRepo, checkSessionUseCase, sessionRepo, syncTrigger, commitGate)
     }
 
     @Test
@@ -320,5 +323,126 @@ class SessionUseCasesRegressionTest {
         assertEquals(0, h.childRepo.createCallCount)
         assertEquals(0, h.childRepo.editCallCount)
         assertEquals(0, h.syncTrigger.triggerCount)
+    }
+
+    @Test
+    fun `AC06_AC14 manual location validates valid blank mismatched and non-village regions with zero side effects`() = runTest {
+        val h = Harness()
+        val originalScreenings = h.screeningRepo.snapshot
+
+        // 1. Blank / whitespace manual region
+        val blankResult = h.performScreeningUseCase(
+            childId = "child-1",
+            heightCm = 80.0f,
+            locationInput = ScreeningLocationInput.Manual("   "),
+            customAgeMonths = 18,
+        )
+        assertTrue(blankResult is AppResult.Failure && blankResult.error is PerformScreeningError.InvalidLocation)
+
+        // 2. Manual region different from authenticated workRegionCode
+        val mismatchResult = h.performScreeningUseCase(
+            childId = "child-1",
+            heightCm = 80.0f,
+            locationInput = ScreeningLocationInput.Manual("35.07.13.9999"),
+            customAgeMonths = 18,
+        )
+        assertTrue(mismatchResult is AppResult.Failure && mismatchResult.error is PerformScreeningError.InvalidLocation)
+
+        assertEquals(0, h.classifier.classifyCallCount)
+        assertEquals(0, h.screeningRepo.createCallCount)
+        assertEquals(0, h.syncTrigger.triggerCount)
+        assertEquals(originalScreenings, h.screeningRepo.snapshot)
+
+        // 3. Non-VILLAGE region matching workRegionCode (DISTRICT)
+        val districtRegion = com.stature.app.domain.model.AdministrativeRegion(
+            regionCode = TEST_VILLAGE_CODE,
+            regionName = "Kecamatan Uji",
+            regionLevel = "DISTRICT",
+            parentCode = "35.73",
+        )
+        val nonVillageRegionRepo = object : com.stature.app.domain.repository.AdministrativeRegionRepository {
+            override suspend fun upsertRegion(regionCode: String, regionName: String, regionLevel: String, parentCode: String?) {}
+            override suspend fun upsertRegions(regions: List<com.stature.app.domain.model.AdministrativeRegion>) {}
+            override suspend fun getRegionByCode(regionCode: String) = if (regionCode == TEST_VILLAGE_CODE) districtRegion else null
+            override suspend fun getRegionsByLevel(regionLevel: String) = listOf(districtRegion)
+            override suspend fun getChildRegions(parentCode: String) = emptyList<com.stature.app.domain.model.AdministrativeRegion>()
+            override fun observeRegionsByLevel(regionLevel: String) = kotlinx.coroutines.flow.MutableStateFlow(listOf(districtRegion))
+            override fun observeChildRegions(parentCode: String) = kotlinx.coroutines.flow.MutableStateFlow(emptyList<com.stature.app.domain.model.AdministrativeRegion>())
+            override suspend fun getAllRegions() = listOf(districtRegion)
+            override suspend fun countRegions() = 1
+            override suspend fun countRegionsByLevel(regionLevel: String) = 1
+            override suspend fun resolveRegionHierarchy(villageCode: String) = "Kecamatan Uji"
+        }
+        val nonVillageUseCase = PerformScreeningUseCase(
+            childRepository = h.childRepo,
+            checkSessionUseCase = h.checkSessionUseCase,
+            sessionRepository = h.sessionRepo,
+            administrativeRegionRepository = nonVillageRegionRepo,
+            screeningRepository = h.screeningRepo,
+            stuntingClassifier = h.classifier,
+            syncTrigger = h.syncTrigger,
+            clock = h.appClock,
+            commitGate = h.commitGate,
+        )
+        val nonVillageResult = nonVillageUseCase(
+            childId = "child-1",
+            heightCm = 80.0f,
+            locationInput = ScreeningLocationInput.Manual(TEST_VILLAGE_CODE),
+            customAgeMonths = 18,
+        )
+        assertTrue(nonVillageResult is AppResult.Failure && nonVillageResult.error is PerformScreeningError.InvalidLocation)
+        assertEquals(0, h.classifier.classifyCallCount)
+        assertEquals(0, h.screeningRepo.createCallCount)
+        assertEquals(0, h.syncTrigger.triggerCount)
+        assertEquals(originalScreenings, h.screeningRepo.snapshot)
+
+        // 4. Valid manual region matching workRegionCode & VILLAGE
+        val validResult = h.performScreeningUseCase(
+            childId = "child-1",
+            heightCm = 80.0f,
+            locationInput = ScreeningLocationInput.Manual(TEST_VILLAGE_CODE),
+            customAgeMonths = 18,
+        )
+        assertTrue(validResult is AppResult.Success)
+        val saved = (validResult as AppResult.Success).value
+        assertEquals("MANUAL", saved.locationSource)
+        assertEquals(TEST_VILLAGE_CODE, saved.manualRegionCode)
+        assertEquals(null, saved.latitude)
+        assertEquals(null, saved.longitude)
+        assertEquals(1, h.classifier.classifyCallCount)
+        assertEquals(1, h.screeningRepo.createCallCount)
+        assertEquals(1, h.syncTrigger.triggerCount)
+    }
+
+    @Test
+    fun `AC11 inactive child profile is rejected without inference db write or sync trigger`() = runTest {
+        val h = Harness()
+        val inactiveChild = testChild(childId = "child-inactive", recordStatus = "INACTIVE")
+        val childRepoWithInactive = FakeChildRepository(listOf(inactiveChild), h.appClock)
+        val originalScreenings = h.screeningRepo.snapshot
+        val useCase = PerformScreeningUseCase(
+            childRepository = childRepoWithInactive,
+            checkSessionUseCase = h.checkSessionUseCase,
+            sessionRepository = h.sessionRepo,
+            administrativeRegionRepository = h.regionRepo,
+            screeningRepository = h.screeningRepo,
+            stuntingClassifier = h.classifier,
+            syncTrigger = h.syncTrigger,
+            clock = h.appClock,
+            commitGate = h.commitGate,
+        )
+
+        val result = useCase(
+            childId = "child-inactive",
+            heightCm = 80.0f,
+            locationInput = ScreeningLocationInput.Gps(-7.98, 112.63),
+            customAgeMonths = 18,
+        )
+
+        assertEquals(AppResult.Failure(PerformScreeningError.ChildInactive), result)
+        assertEquals(0, h.classifier.classifyCallCount)
+        assertEquals(0, h.screeningRepo.createCallCount)
+        assertEquals(0, h.syncTrigger.triggerCount)
+        assertEquals(originalScreenings, h.screeningRepo.snapshot)
     }
 }

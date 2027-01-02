@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stature.app.core.common.dispatcher.CoroutineDispatchers
 import com.stature.app.domain.model.SessionStatus
-import com.stature.app.domain.repository.AdministrativeRegionRepository
-import com.stature.app.domain.repository.LocalUserRepository
+import com.stature.app.domain.repository.AuthRepository
+import com.stature.app.domain.usecase.CheckOperationalSyncPrerequisiteUseCase
 import com.stature.app.domain.usecase.CheckSessionUseCase
 import com.stature.app.domain.usecase.GetPrivacyConsentUseCase
+import com.stature.app.domain.usecase.OperationalSyncPrerequisiteResult
 import com.stature.app.domain.usecase.SyncAdministrativeRegionsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,17 +21,18 @@ import javax.inject.Inject
 /**
  * ViewModel terpusat untuk mengelola startup flow dan navigation lifecycle awal.
  *
- * Mengoordinasikan [CheckSessionUseCase], [GetPrivacyConsentUseCase], dan [SyncAdministrativeRegionsUseCase]
- * saat startup untuk menentukan [AppStartupState] tanpa memicu recomposition berulang
- * atau flash layar login.
+ * Mengoordinasikan pemulihan transisi sesi tertunda, [CheckSessionUseCase],
+ * privacy consent per akun (OF-12), readiness wilayah spesifik pengguna (OF-08 & OF-10),
+ * fail-closed read guard saat `work_region_mismatch` (OF-19 / Checkpoint 7.2C.1),
+ * serta penjadwalan background sync operasional hanya ketika seluruh prasyarat terpenuhi.
  */
 @HiltViewModel
 class AppEntryViewModel @Inject constructor(
     private val checkSessionUseCase: CheckSessionUseCase,
+    private val checkOperationalSyncPrerequisiteUseCase: CheckOperationalSyncPrerequisiteUseCase,
+    private val authRepository: AuthRepository,
     private val getPrivacyConsentUseCase: GetPrivacyConsentUseCase,
     private val syncAdministrativeRegionsUseCase: SyncAdministrativeRegionsUseCase,
-    private val administrativeRegionRepository: AdministrativeRegionRepository,
-    private val localUserRepository: LocalUserRepository,
     private val syncScheduler: com.stature.app.data.sync.SyncScheduler,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
@@ -43,40 +46,84 @@ class AppEntryViewModel @Inject constructor(
         checkStartupState()
     }
 
-    /**
-     * Evaluasi status inisialisasi aplikasi secara terpusat saat startup.
-     */
     fun checkStartupState() {
         viewModelScope.launch(dispatchers.io) {
+            val recoveryFailed = try {
+                authRepository.recoverPendingLogoutIfNeeded()
+                false
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                true
+            }
+
+            if (recoveryFailed) {
+                syncScheduler.cancelAllSyncWork()
+                _startupState.value = AppStartupState.Unauthenticated
+                return@launch
+            }
+
             val sessionStatus = checkSessionUseCase()
 
             val newState = when (sessionStatus) {
-                is SessionStatus.Active,
-                is SessionStatus.OfflineGracePeriod,
-                -> {
-                    // Pemulihan sesi: jadwalkan sinkronisasi berkala
-                    syncScheduler.schedulePeriodicSync()
-
-                    val consentAccepted = getPrivacyConsentUseCase()
-                    if (!consentAccepted) {
+                is SessionStatus.Active -> {
+                    val user = sessionStatus.user
+                    if (checkOperationalSyncPrerequisiteUseCase.hasWorkRegionMismatch()) {
+                        syncScheduler.cancelAllSyncWork()
+                        AppStartupState.WorkRegionMismatch
+                    } else if (!getPrivacyConsentUseCase(user.userId)) {
+                        syncScheduler.cancelAllSyncWork()
                         AppStartupState.RequiresPrivacyConsent
                     } else {
-                        // Consent sudah diterima, periksa apakah data master wilayah lokal sudah tersimpan secara valid
-                        val isRegionReady = isRegionSetupComplete()
+                        val isRegionReady = checkOperationalSyncPrerequisiteUseCase.isRegionReadyForUser(user.workRegionCode)
                         if (isRegionReady) {
-                            // Data wilayah master sudah ada & valid -> siap ke Home, sync latar belakang jika online
                             syncAdministrativeRegionsUseCase()
-                            AppStartupState.Ready
+                            val postRegionPrereq = checkOperationalSyncPrerequisiteUseCase()
+                            when (postRegionPrereq) {
+                                is OperationalSyncPrerequisiteResult.Ready -> {
+                                    syncScheduler.schedulePeriodicSync()
+                                    AppStartupState.Ready
+                                }
+                                is OperationalSyncPrerequisiteResult.WorkRegionMismatch -> {
+                                    // Fail-closed: blokir akses baca & mutasi wilayah lama hingga mismatch selesai.
+                                    syncScheduler.cancelAllSyncWork()
+                                    AppStartupState.WorkRegionMismatch
+                                }
+                                is OperationalSyncPrerequisiteResult.PrivacyConsentRequired -> {
+                                    syncScheduler.cancelAllSyncWork()
+                                    AppStartupState.RequiresPrivacyConsent
+                                }
+                                is OperationalSyncPrerequisiteResult.RegionSetupRequired -> {
+                                    syncScheduler.cancelAllSyncWork()
+                                    AppStartupState.RequiresRegionSetup
+                                }
+                                is OperationalSyncPrerequisiteResult.SessionNotActive -> {
+                                    syncScheduler.cancelAllSyncWork()
+                                    AppStartupState.Unauthenticated
+                                }
+                            }
                         } else {
-                            // Data wilayah master belum lengkap/hanya placeholder -> perlukan Region Setup Screen
+                            syncScheduler.cancelAllSyncWork()
                             AppStartupState.RequiresRegionSetup
                         }
+                    }
+                }
+                is SessionStatus.OfflineGracePeriod -> {
+                    syncScheduler.cancelAllSyncWork()
+                    val user = sessionStatus.user
+                    if (checkOperationalSyncPrerequisiteUseCase.hasWorkRegionMismatch()) {
+                        AppStartupState.WorkRegionMismatch
+                    } else if (!getPrivacyConsentUseCase(user.userId)) {
+                        AppStartupState.RequiresPrivacyConsent
+                    } else if (checkOperationalSyncPrerequisiteUseCase.isRegionReadyForUser(user.workRegionCode)) {
+                        AppStartupState.Ready
+                    } else {
+                        AppStartupState.RequiresRegionSetup
                     }
                 }
                 is SessionStatus.Unauthenticated,
                 is SessionStatus.Expired,
                 -> {
-                    // Sesi tidak valid -> batalkan seluruh background sync
                     syncScheduler.cancelAllSyncWork()
                     AppStartupState.Unauthenticated
                 }
@@ -87,9 +134,9 @@ class AppEntryViewModel @Inject constructor(
     }
 
     /**
-     * Dipanggil saat aplikasi kembali ke foreground (onStart/onResume).
-     * Memicu one-time sync dengan throttling 30 detik agar tidak memicu sync berlebihan
-     * saat recomposition atau konfigurasi berubah.
+     * Memicu one-time sync dengan throttling 30 detik HANYA ketika sesi Active dan
+     * seluruh prasyarat sinkronisasi operasional (consent per akun, region readiness,
+     * dan tidak ada region mismatch) terpenuhi.
      */
     fun onAppForeground() {
         val now = System.currentTimeMillis()
@@ -97,68 +144,154 @@ class AppEntryViewModel @Inject constructor(
         lastForegroundTriggerTimeMs = now
 
         viewModelScope.launch(dispatchers.io) {
-            val sessionStatus = checkSessionUseCase()
-            if ((sessionStatus is SessionStatus.Active) || (sessionStatus is SessionStatus.OfflineGracePeriod)) {
+            if (checkOperationalSyncPrerequisiteUseCase() is OperationalSyncPrerequisiteResult.Ready) {
                 syncScheduler.triggerOneTimeSync()
             }
         }
     }
 
     /**
-     * Dieksekusi setelah proses login sukses dari UI.
-     * Memeriksa apakah persetujuan privasi sudah diberikan untuk menentukan
-     * destination berikutnya (PrivacyConsent, RegionSetup, atau Home).
+     * Melakukan logout aman dari layar blocker `WorkRegionMismatch` tanpa menghapus data lokal.
      */
+    fun logoutFromBlockedState(onCompleted: () -> Unit) {
+        viewModelScope.launch(dispatchers.main) {
+            try {
+                kotlinx.coroutines.withContext(dispatchers.io) {
+                    authRepository.logout()
+                }
+            } finally {
+                syncScheduler.cancelAllSyncWork()
+                _startupState.value = AppStartupState.Unauthenticated
+            }
+            onCompleted()
+        }
+    }
+
     suspend fun resolvePostLoginDestination(): PostAuthDestination {
-        val consentAccepted = getPrivacyConsentUseCase()
-        if (!consentAccepted) {
+        val user = when (val status = checkSessionUseCase()) {
+            is SessionStatus.Active -> status.user
+            is SessionStatus.OfflineGracePeriod -> status.user
+            is SessionStatus.Expired,
+            is SessionStatus.Unauthenticated,
+            -> return PostAuthDestination.Auth
+        }
+
+        if (checkOperationalSyncPrerequisiteUseCase.hasWorkRegionMismatch()) {
+            syncScheduler.cancelAllSyncWork()
+            return PostAuthDestination.WorkRegionMismatch
+        }
+
+        if (!getPrivacyConsentUseCase(user.userId)) {
+            syncScheduler.cancelAllSyncWork()
             return PostAuthDestination.PrivacyConsent
         }
 
-        val isRegionReady = isRegionSetupComplete()
-        return if (isRegionReady) {
+        return if (checkOperationalSyncPrerequisiteUseCase.isRegionReadyForUser(user.workRegionCode)) {
+            if (checkOperationalSyncPrerequisiteUseCase() is OperationalSyncPrerequisiteResult.Ready) {
+                syncScheduler.schedulePeriodicSync()
+            } else {
+                syncScheduler.cancelAllSyncWork()
+            }
             PostAuthDestination.Home
         } else {
+            syncScheduler.cancelAllSyncWork()
             PostAuthDestination.RegionSetup
         }
     }
 
-    /**
-     * Memeriksa apakah data master wilayah administratif sudah berhasil diunduh dan tersimpan di Room.
-     * Mengabaikan baris placeholder login tunggal.
-     */
-    private suspend fun isRegionSetupComplete(): Boolean {
-        val regionCount = administrativeRegionRepository.countRegions()
-        if (regionCount <= 1) {
-            // Hanya ada <= 1 baris (misal placeholder login saja), data master wilayah belum diunduh
-            return false
+    suspend fun evaluateRegionSetupCompletion(
+        expectedContext: com.stature.app.domain.model.SessionAuthContext,
+    ): RegionSetupCompletionResult = kotlinx.coroutines.withContext(dispatchers.io) {
+        val snapshot = checkOperationalSyncPrerequisiteUseCase.readSessionSnapshot()
+        if (snapshot.isTransitionInProgress ||
+            snapshot.hasCorruptedCredentials ||
+            snapshot.generation != expectedContext.generation ||
+            snapshot.userId != expectedContext.userId
+        ) {
+            syncScheduler.cancelAllSyncWork()
+            return@withContext RegionSetupCompletionResult.RedirectAuth
         }
-        val user = localUserRepository.getLocalUser() ?: return false
-        val workRegionCode = user.workRegionCode
-        val region = administrativeRegionRepository.getRegionByCode(workRegionCode)
-
-        if (region != null && region.regionName.isNotBlank() && region.regionName != workRegionCode) {
-            return true
+        if (snapshot.hasWorkRegionMismatch) {
+            syncScheduler.cancelAllSyncWork()
+            return@withContext RegionSetupCompletionResult.Blocked
         }
 
-        val cleanCode = workRegionCode.replace(".", "")
-        val allRegions = administrativeRegionRepository.getAllRegions()
-        val matched = allRegions.firstOrNull {
-            it.regionCode.replace(".", "") == cleanCode && it.regionName != workRegionCode
+        when (val status = checkSessionUseCase()) {
+            is SessionStatus.Active -> {
+                if (status.user.userId != expectedContext.userId) {
+                    syncScheduler.cancelAllSyncWork()
+                    return@withContext RegionSetupCompletionResult.RedirectAuth
+                }
+                when (checkOperationalSyncPrerequisiteUseCase()) {
+                    is OperationalSyncPrerequisiteResult.Ready -> {
+                        syncScheduler.schedulePeriodicSync()
+                        RegionSetupCompletionResult.NavigateHome
+                    }
+                    is OperationalSyncPrerequisiteResult.SessionNotActive -> {
+                        syncScheduler.cancelAllSyncWork()
+                        RegionSetupCompletionResult.RedirectAuth
+                    }
+                    is OperationalSyncPrerequisiteResult.PrivacyConsentRequired,
+                    is OperationalSyncPrerequisiteResult.RegionSetupRequired,
+                    is OperationalSyncPrerequisiteResult.WorkRegionMismatch,
+                    -> {
+                        syncScheduler.cancelAllSyncWork()
+                        RegionSetupCompletionResult.Blocked
+                    }
+                }
+            }
+            is SessionStatus.OfflineGracePeriod -> {
+                // Pertahankan kebijakan akses lokal pada masa tenggang 7 hari tanpa jadwal API sync.
+                syncScheduler.cancelAllSyncWork()
+                val user = status.user
+                if (user.userId != expectedContext.userId) {
+                    RegionSetupCompletionResult.RedirectAuth
+                } else if (getPrivacyConsentUseCase(user.userId) &&
+                    checkOperationalSyncPrerequisiteUseCase.isRegionReadyForUser(user.workRegionCode)
+                ) {
+                    RegionSetupCompletionResult.NavigateHome
+                } else {
+                    RegionSetupCompletionResult.Blocked
+                }
+            }
+            is SessionStatus.Expired,
+            is SessionStatus.Unauthenticated,
+            -> {
+                syncScheduler.cancelAllSyncWork()
+                RegionSetupCompletionResult.RedirectAuth
+            }
         }
-        if (matched != null) return true
+    }
 
-        return true
+    fun onRegionSetupCompleted(
+        expectedContext: com.stature.app.domain.model.SessionAuthContext,
+        onResult: (RegionSetupCompletionResult) -> Unit,
+    ) {
+        viewModelScope.launch(dispatchers.main) {
+            val decision = evaluateRegionSetupCompletion(expectedContext)
+            onResult(decision)
+        }
     }
 }
 
 private const val FOREGROUND_THROTTLE_MS = 30_000L
 
 /**
+ * Hasil validasi penyelesaian onboarding Region Setup (OF23.1).
+ */
+enum class RegionSetupCompletionResult {
+    NavigateHome,
+    RedirectAuth,
+    Blocked,
+}
+
+/**
  * Tujuan navigasi setelah login berhasil.
  */
 enum class PostAuthDestination {
+    Auth,
     PrivacyConsent,
     RegionSetup,
+    WorkRegionMismatch,
     Home,
 }

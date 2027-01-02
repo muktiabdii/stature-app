@@ -8,6 +8,8 @@ import com.stature.app.domain.model.Child
 import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.repository.ChildRepository
 import com.stature.app.domain.repository.ScreeningRepository
+import com.stature.app.domain.repository.SessionRepository
+import com.stature.app.domain.session.SessionCommitGate
 import com.stature.app.domain.sync.ConnectivityObserver
 import com.stature.app.domain.sync.SyncStatusObserver
 import com.stature.app.domain.sync.SyncTrigger
@@ -50,6 +52,8 @@ class SyncViewModel @Inject constructor(
     private val connectivityObserver: ConnectivityObserver,
     private val syncStatusObserver: SyncStatusObserver,
     private val checkSessionUseCase: CheckSessionUseCase,
+    private val sessionRepository: SessionRepository,
+    private val commitGate: SessionCommitGate,
     private val dispatchers: CoroutineDispatchers,
 ) : ViewModel() {
 
@@ -77,7 +81,15 @@ class SyncViewModel @Inject constructor(
      */
     fun refreshSessionStatus() {
         viewModelScope.launch(dispatchers.io) {
-            sessionAccessFlow.value = checkSessionUseCase().toSyncSessionAccess()
+            val snapshot = sessionRepository.readSessionSnapshot()
+            sessionAccessFlow.value = if (snapshot.isTransitionInProgress ||
+                snapshot.hasCorruptedCredentials ||
+                snapshot.hasWorkRegionMismatch
+            ) {
+                SyncSessionAccess.UNAUTHENTICATED
+            } else {
+                checkSessionUseCase().toSyncSessionAccess()
+            }
         }
     }
 
@@ -114,7 +126,17 @@ class SyncViewModel @Inject constructor(
         if (!current.canTriggerManualSync) return
 
         viewModelScope.launch {
-            val access = withContext(dispatchers.io) { checkSessionUseCase().toSyncSessionAccess() }
+            val access = withContext(dispatchers.io) {
+                val snapshot = sessionRepository.readSessionSnapshot()
+                if (snapshot.isTransitionInProgress ||
+                    snapshot.hasCorruptedCredentials ||
+                    snapshot.hasWorkRegionMismatch
+                ) {
+                    SyncSessionAccess.UNAUTHENTICATED
+                } else {
+                    checkSessionUseCase().toSyncSessionAccess()
+                }
+            }
             sessionAccessFlow.value = access
             if (access != SyncSessionAccess.ACTIVE) return@launch
             val latest = _uiState.value
@@ -159,33 +181,64 @@ class SyncViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            val access = withContext(dispatchers.io) { checkSessionUseCase().toSyncSessionAccess() }
-            sessionAccessFlow.value = access
-            if (access != SyncSessionAccess.ACTIVE) {
+            val initialSnapshot = withContext(dispatchers.io) { sessionRepository.readSessionSnapshot() }
+            if (initialSnapshot.isTransitionInProgress ||
+                initialSnapshot.hasCorruptedCredentials ||
+                initialSnapshot.hasWorkRegionMismatch
+            ) {
+                sessionAccessFlow.value = SyncSessionAccess.UNAUTHENTICATED
                 sheetInteractionState.update { it.copy(retryingKey = null) }
                 return@launch
             }
 
-            val resetSucceeded = try {
+            val gateResult = try {
                 withContext(dispatchers.io) {
-                    when (item.entityType) {
-                        SyncEntityType.CHILD -> childRepository.resetFailedChildForRetry(item.entityId)
-                        SyncEntityType.SCREENING -> screeningRepository.resetFailedScreeningForRetry(item.entityId)
+                    commitGate.withLock {
+                        val currentSnapshot = sessionRepository.readSessionSnapshot()
+                        if (currentSnapshot.isTransitionInProgress ||
+                            currentSnapshot.hasCorruptedCredentials ||
+                            currentSnapshot.hasWorkRegionMismatch ||
+                            currentSnapshot.generation != initialSnapshot.generation
+                        ) {
+                            return@withLock RetryGateOutcome.SessionInvalid(SyncSessionAccess.UNAUTHENTICATED)
+                        }
+                        val sessionStatus = checkSessionUseCase()
+                        val access = sessionStatus.toSyncSessionAccess()
+                        if (sessionStatus !is SessionStatus.Active ||
+                            currentSnapshot.userId != sessionStatus.user.userId
+                        ) {
+                            return@withLock RetryGateOutcome.SessionInvalid(access)
+                        }
+                        when (item.entityType) {
+                            SyncEntityType.CHILD -> childRepository.resetFailedChildForRetry(item.entityId)
+                            SyncEntityType.SCREENING -> screeningRepository.resetFailedScreeningForRetry(item.entityId)
+                        }
+                        RetryGateOutcome.ResetSucceeded
                     }
                 }
-                true
             } catch (_: RuntimeException) {
-                false
+                RetryGateOutcome.ResetFailed
             }
 
-            if (resetSucceeded) {
-                sheetInteractionState.update {
-                    it.copy(selectedKey = null, retryingKey = null, hasRetryError = false)
+            when (gateResult) {
+                is RetryGateOutcome.SessionInvalid -> {
+                    sessionAccessFlow.value = gateResult.access
+                    sheetInteractionState.update { it.copy(retryingKey = null) }
                 }
-                enqueueOneTimeSync()
-            } else {
-                sheetInteractionState.update {
-                    it.copy(retryingKey = null, hasRetryError = true)
+                is RetryGateOutcome.ResetFailed -> {
+                    sheetInteractionState.update { it.copy(retryingKey = null, hasRetryError = true) }
+                }
+                is RetryGateOutcome.ResetSucceeded -> {
+                    sheetInteractionState.update {
+                        it.copy(selectedKey = null, retryingKey = null, hasRetryError = false)
+                    }
+                    val postSnapshot = withContext(dispatchers.io) { sessionRepository.readSessionSnapshot() }
+                    if (!postSnapshot.isTransitionInProgress &&
+                        !postSnapshot.hasWorkRegionMismatch &&
+                        postSnapshot.generation == initialSnapshot.generation
+                    ) {
+                        enqueueOneTimeSync()
+                    }
                 }
             }
         }
@@ -467,6 +520,12 @@ class SyncViewModel @Inject constructor(
         is SessionStatus.OfflineGracePeriod -> SyncSessionAccess.OFFLINE_GRACE_PERIOD
         SessionStatus.Expired -> SyncSessionAccess.EXPIRED
         SessionStatus.Unauthenticated -> SyncSessionAccess.UNAUTHENTICATED
+    }
+
+    private sealed class RetryGateOutcome {
+        data class SessionInvalid(val access: SyncSessionAccess) : RetryGateOutcome()
+        data object ResetFailed : RetryGateOutcome()
+        data object ResetSucceeded : RetryGateOutcome()
     }
 
     private data class ManualSyncState(

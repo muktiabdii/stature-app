@@ -10,6 +10,8 @@ import com.stature.app.domain.model.SessionStatus
 import com.stature.app.domain.repository.AdministrativeRegionRepository
 import com.stature.app.domain.repository.ChildRepository
 import com.stature.app.domain.repository.ScreeningRepository
+import com.stature.app.domain.repository.SessionRepository
+import com.stature.app.domain.session.SessionCommitGate
 import com.stature.app.domain.sync.SyncTrigger
 import java.time.LocalDate
 import java.time.Period
@@ -19,25 +21,21 @@ import javax.inject.Inject
 /**
  * Use case utama untuk mengorkestrasi alur skrining stunting.
  *
- * Alur:
- * 1. Memeriksa keberadaan pengguna lokal yang terautentikasi.
- * 2. Mengambil profil anak dan memvalidasi status [Child.recordStatus] == "ACTIVE".
- * 3. Menghitung usia anak (bulan) dari [Child.dateOfBirth] dan waktu saat ini via [AppClock].
- * 4. Memvalidasi rentang usia (0–60 bulan) dan tinggi badan (> 0 cm).
- * 5. Memeriksa peringatan tinggi badan di luar rentang data pelatihan (40–128 cm).
- * 6. Memvalidasi input lokasi (GPS vs MANUAL). Wilayah manual wajib tingkat VILLAGE dan sesuai wilayah kerja Nakes.
- * 7. Menjalankan [StuntingClassifier] untuk menentukan klasifikasi status gizi.
- * 8. Menyimpan hasil skrining ke [ScreeningRepository] (syncStatus = PENDING).
- * 9. Mengembalikan [Screening] setelah penyimpanan berhasil.
+ * Inferensi ONNX dijalankan di luar [SessionCommitGate]. Validasi ulang akhir
+ * (status sesi, `sessionGeneration`, `userId`, tidak ada transisi maupun `work_region_mismatch`)
+ * dan penulisan hasil skrining ke Room dijalankan atomik di dalam [SessionCommitGate]
+ * (Checkpoint 7.2C.1 / OF-21).
  */
 class PerformScreeningUseCase @Inject constructor(
     private val childRepository: ChildRepository,
     private val checkSessionUseCase: CheckSessionUseCase,
+    private val sessionRepository: SessionRepository,
     private val administrativeRegionRepository: AdministrativeRegionRepository,
     private val screeningRepository: ScreeningRepository,
     private val stuntingClassifier: StuntingClassifier,
     private val syncTrigger: SyncTrigger,
     private val clock: AppClock,
+    private val commitGate: SessionCommitGate,
 ) {
 
     suspend operator fun invoke(
@@ -49,13 +47,24 @@ class PerformScreeningUseCase @Inject constructor(
     ): AppResult<Screening, PerformScreeningError> {
         val nowInstant = clock.now()
 
-        // 1. Validasi sesi pengguna (hanya Active dan OfflineGracePeriod yang diizinkan)
+        // 1. Tangkap generasi awal & validasi sesi (hanya Active dan OfflineGracePeriod, tanpa mismatch)
+        val initialSnapshot = sessionRepository.readSessionSnapshot()
+        if (initialSnapshot.isTransitionInProgress ||
+            initialSnapshot.hasCorruptedCredentials ||
+            initialSnapshot.hasWorkRegionMismatch
+        ) {
+            return AppResult.Failure(PerformScreeningError.UserNotAuthenticated)
+        }
+
         val localUser = when (val sessionStatus = checkSessionUseCase()) {
             is SessionStatus.Active -> sessionStatus.user
             is SessionStatus.OfflineGracePeriod -> sessionStatus.user
             is SessionStatus.Expired,
             is SessionStatus.Unauthenticated,
             -> return AppResult.Failure(PerformScreeningError.UserNotAuthenticated)
+        }
+        if (initialSnapshot.userId != localUser.userId) {
+            return AppResult.Failure(PerformScreeningError.UserNotAuthenticated)
         }
 
         // 2. Cek profil anak dan validasi status ACTIVE
@@ -161,7 +170,7 @@ class PerformScreeningUseCase @Inject constructor(
             }
         }
 
-        // 8. Jalankan StuntingClassifier
+        // 8. Jalankan StuntingClassifier DI LUAR SessionCommitGate
         val inferenceInput = InferenceInput(
             ageMonths = ageMonths,
             gender = child.gender,
@@ -182,42 +191,75 @@ class PerformScreeningUseCase @Inject constructor(
             }
         }
 
-        // 8b. Validasi ulang sesi tepat sebelum penyimpanan apabila sesi berakhir selama inferensi
-        val verifiedUser = when (val recheckedSession = checkSessionUseCase()) {
-            is SessionStatus.Active -> recheckedSession.user
-            is SessionStatus.OfflineGracePeriod -> recheckedSession.user
-            is SessionStatus.Expired,
-            is SessionStatus.Unauthenticated,
-            -> return AppResult.Failure(PerformScreeningError.UserNotAuthenticated)
-        }
-        if (verifiedUser.userId != localUser.userId) {
-            return AppResult.Failure(PerformScreeningError.UserNotAuthenticated)
-        }
-
-        // 9. Simpan hasil skrining ke ScreeningRepository
+        // 8b & 9. Validasi ulang sesi terikat generasi + simpan skrining di dalam SessionCommitGate
         val screenedAt = nowInstant.toString()
-        val createdScreening = try {
-            screeningRepository.createScreening(
-                childId = child.childId,
-                createdByUserId = verifiedUser.userId,
-                ageMonths = ageMonths,
-                gender = child.gender.name,
-                heightCm = heightCm.toDouble(),
-                classification = inferenceValue.status.name,
-                screenedAt = screenedAt,
-                locationSource = locationSource,
-                latitude = latitude,
-                longitude = longitude,
-                manualRegionCode = manualRegionCode,
-            )
-        } catch (e: Exception) {
-            return AppResult.Failure(PerformScreeningError.SaveFailed(e))
+        val commitOutcome = commitGate.withLock {
+            val currentSnapshot = sessionRepository.readSessionSnapshot()
+            if (currentSnapshot.isTransitionInProgress ||
+                currentSnapshot.hasCorruptedCredentials ||
+                currentSnapshot.hasWorkRegionMismatch ||
+                currentSnapshot.generation != initialSnapshot.generation
+            ) {
+                return@withLock CommitOutcome.Unauthorized
+            }
+
+            val recheckedSession = checkSessionUseCase()
+            val verifiedUser = when (recheckedSession) {
+                is SessionStatus.Active -> recheckedSession.user
+                is SessionStatus.OfflineGracePeriod -> recheckedSession.user
+                is SessionStatus.Expired,
+                is SessionStatus.Unauthenticated,
+                -> return@withLock CommitOutcome.Unauthorized
+            }
+            if (currentSnapshot.userId != verifiedUser.userId || verifiedUser.userId != localUser.userId) {
+                return@withLock CommitOutcome.Unauthorized
+            }
+
+            try {
+                val created = screeningRepository.createScreening(
+                    childId = child.childId,
+                    createdByUserId = verifiedUser.userId,
+                    ageMonths = ageMonths,
+                    gender = child.gender.name,
+                    heightCm = heightCm.toDouble(),
+                    classification = inferenceValue.status.name,
+                    screenedAt = screenedAt,
+                    locationSource = locationSource,
+                    latitude = latitude,
+                    longitude = longitude,
+                    manualRegionCode = manualRegionCode,
+                )
+                CommitOutcome.Saved(created, recheckedSession)
+            } catch (e: Exception) {
+                CommitOutcome.SaveFailed(e)
+            }
         }
 
-        // Trigger one-time sync di background setelah penyimpanan lokal berhasil
-        syncTrigger.triggerOneTimeSync()
+        return when (commitOutcome) {
+            is CommitOutcome.Unauthorized -> AppResult.Failure(PerformScreeningError.UserNotAuthenticated)
+            is CommitOutcome.SaveFailed -> AppResult.Failure(PerformScreeningError.SaveFailed(commitOutcome.cause))
+            is CommitOutcome.Saved -> {
+                // Trigger one-time sync DI LUAR gate hanya jika sesi Active, tanpa mismatch, generasi sama (OF-09 & OF-21)
+                val postSnapshot = sessionRepository.readSessionSnapshot()
+                if (commitOutcome.sessionStatus is SessionStatus.Active &&
+                    !postSnapshot.isTransitionInProgress &&
+                    !postSnapshot.hasWorkRegionMismatch &&
+                    postSnapshot.generation == initialSnapshot.generation
+                ) {
+                    syncTrigger.triggerOneTimeSync()
+                }
+                AppResult.Success(commitOutcome.screening)
+            }
+        }
+    }
 
-        return AppResult.Success(createdScreening)
+    private sealed class CommitOutcome {
+        data object Unauthorized : CommitOutcome()
+        data class SaveFailed(val cause: Exception) : CommitOutcome()
+        data class Saved(
+            val screening: Screening,
+            val sessionStatus: SessionStatus,
+        ) : CommitOutcome()
     }
 
     private data class LocationData(

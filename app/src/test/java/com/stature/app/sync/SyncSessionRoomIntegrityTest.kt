@@ -122,10 +122,15 @@ class SyncSessionRoomIntegrityTest {
         db.pendingServerChangeDao().upsert(initialSnapshot)
 
         val clock = FakeClock(TEST_EXPIRES_AT.plus(Duration.ofDays(8)))
-        val sessionRepo = FakeSessionRepository()
+        val sessionRepo = FakeSessionRepository(userId = DaoFixtures.localUser.userId)
         val localUserRepo = FakeLocalUserRepository(testLocalUserForRoom())
         val childRepo = ChildRepositoryImpl(db.childDao(), db.pendingServerChangeDao(), db)
-        val useCase = ResolveChildConflictUseCase(childRepo, CheckSessionUseCase(sessionRepo, localUserRepo, clock))
+        val useCase = ResolveChildConflictUseCase(
+            childRepo,
+            CheckSessionUseCase(sessionRepo, localUserRepo, clock),
+            sessionRepo,
+            com.stature.app.domain.session.NoOpSessionCommitGate,
+        )
 
         // Expired
         assertEquals(ResolveConflictResult.UserNotAuthenticated, useCase.resolveUseServerData("child-occ-1"))
@@ -161,10 +166,15 @@ class SyncSessionRoomIntegrityTest {
         db.pendingServerChangeDao().upsert(conflictSnapshotEntity("child-occ-b", serverVersion = 6L))
 
         val clock = FakeClock(TEST_EXPIRES_AT.plus(Duration.ofDays(3))) // OfflineGracePeriod
-        val sessionRepo = FakeSessionRepository()
+        val sessionRepo = FakeSessionRepository(userId = DaoFixtures.localUser.userId)
         val localUserRepo = FakeLocalUserRepository(testLocalUserForRoom())
         val childRepo = ChildRepositoryImpl(db.childDao(), db.pendingServerChangeDao(), db)
-        val useCase = ResolveChildConflictUseCase(childRepo, CheckSessionUseCase(sessionRepo, localUserRepo, clock))
+        val useCase = ResolveChildConflictUseCase(
+            childRepo,
+            CheckSessionUseCase(sessionRepo, localUserRepo, clock),
+            sessionRepo,
+            com.stature.app.domain.session.NoOpSessionCommitGate,
+        )
 
         assertEquals(ResolveConflictResult.Success, useCase.resolveUseServerData("child-occ-a"))
         val savedA = db.childDao().getById("child-occ-a")!!
@@ -201,7 +211,7 @@ class SyncSessionRoomIntegrityTest {
         db.screeningDao().insert(failedScreening)
 
         val clock = FakeClock(TEST_EXPIRES_AT.plus(Duration.ofDays(2))) // OfflineGracePeriod
-        val sessionRepo = FakeSessionRepository()
+        val sessionRepo = FakeSessionRepository(userId = DaoFixtures.localUser.userId)
         val localUserRepo = FakeLocalUserRepository(testLocalUserForRoom())
         val childRepo = ChildRepositoryImpl(db.childDao(), db.pendingServerChangeDao(), db)
         val screeningRepo = ScreeningRepositoryImpl(db.screeningDao())
@@ -215,6 +225,8 @@ class SyncSessionRoomIntegrityTest {
             connectivityObserver = FakeConnectivityObserver(true),
             syncTrigger = syncTrigger,
             checkSessionUseCase = CheckSessionUseCase(sessionRepo, localUserRepo, clock),
+            sessionRepository = sessionRepo,
+            commitGate = com.stature.app.domain.session.NoOpSessionCommitGate,
             dispatchers = testDispatchers(mainDispatcherRule.testDispatcher),
             savedStateHandle = SavedStateHandle(mapOf("screeningId" to "screen-failed-1")),
         )

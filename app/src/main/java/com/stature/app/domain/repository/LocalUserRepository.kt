@@ -34,9 +34,14 @@ interface LocalUserRepository {
     )
 
     /**
-     * Ambil data pengguna lokal yang aktif, atau null jika belum ada.
+     * Ambil data pengguna lokal yang aktif, atau null jika belum ada atau data tidak konsisten (> 1 baris).
      */
     suspend fun getLocalUser(): LocalUser?
+
+    /**
+     * Ambil seluruh baris `local_user` untuk validasi konsistensi singleton tanpa memilih secara arbitrer.
+     */
+    suspend fun getAllLocalUsers(): List<LocalUser>
 
     /**
      * Observasi reaktif data pengguna lokal. Emit null jika belum ada.

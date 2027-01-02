@@ -56,7 +56,7 @@ import com.stature.app.core.ui.theme.TextSecondary
  */
 @Composable
 fun AdministrativeRegionSetupScreen(
-    onStartClick: () -> Unit,
+    onStartClick: (com.stature.app.domain.model.SessionAuthContext) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: RegionSetupViewModel = hiltViewModel(),
 ) {
@@ -64,7 +64,10 @@ fun AdministrativeRegionSetupScreen(
 
     AdministrativeRegionSetupContent(
         uiState = uiState,
-        onStartClick = onStartClick,
+        onStartClick = {
+            val authorizedContext = viewModel.consumeAuthorizedCompletion() ?: return@AdministrativeRegionSetupContent
+            onStartClick(authorizedContext)
+        },
         onRetryClick = viewModel::startRegionDownload,
         modifier = modifier,
     )
@@ -365,6 +368,20 @@ private fun RegionSetupErrorPreview() {
     StatureTheme {
         AdministrativeRegionSetupContent(
             uiState = RegionSetupUiState(status = RegionSetupStatus.Error()),
+            onStartClick = {},
+            onRetryClick = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true, name = "Region Setup - Active Region Missing")
+@Composable
+private fun RegionSetupRegionMissingPreview() {
+    StatureTheme {
+        AdministrativeRegionSetupContent(
+            uiState = RegionSetupUiState(
+                status = RegionSetupStatus.Error(kind = RegionSetupErrorKind.REGION_MISSING),
+            ),
             onStartClick = {},
             onRetryClick = {},
         )

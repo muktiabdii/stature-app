@@ -246,5 +246,38 @@ interface ChildRepository {
      * Tangani kegagalan sementara pada satu profil (jaringan, 5xx, SERVER_ERROR).
      */
     suspend fun handleChildTemporaryFailure(childId: String)
+
+    // ── Conditional operation-identity mutations (Checkpoint 7.2B.1 / OF-16) ────
+
+    suspend fun claimChildForSync(childId: String, expectedChangeId: String): Boolean = false
+
+    suspend fun markChildSyncedIfMatching(
+        childId: String,
+        expectedChangeId: String,
+        syncedAt: String,
+        serverVersion: Long,
+    ): Boolean = false
+
+    suspend fun markChildSyncFailedIfMatching(
+        childId: String,
+        expectedChangeId: String,
+        errorCode: String,
+    ): Boolean = false
+
+    suspend fun saveConflictSnapshotForSyncingChild(
+        snapshot: PendingServerChange,
+        expectedChangeId: String,
+        errorCode: String,
+    ): SaveConflictResult = SaveConflictResult.REJECTED
+
+    suspend fun revertSyncingChildToPendingIfMatching(
+        childId: String,
+        expectedChangeId: String,
+    ): Boolean = false
+
+    suspend fun handleChildTemporaryFailureIfMatching(
+        childId: String,
+        expectedChangeId: String,
+    ): Boolean = false
 }
 
